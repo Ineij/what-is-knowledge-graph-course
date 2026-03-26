@@ -1,0 +1,2340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>知识图谱与 GraphRAG 系统课程</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,700;12..96,800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;1,9..40,400;1,9..40,500&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ===== DESIGN TOKENS ===== */
+:root {
+  --color-bg:             #FAF7F2;
+  --color-bg-warm:        #F5F0E8;
+  --color-bg-code:        #1E1E2E;
+  --color-text:           #2C2A28;
+  --color-text-secondary: #6B6560;
+  --color-text-muted:     #9E9790;
+  --color-border:         #E5DFD6;
+  --color-border-light:   #EEEBE5;
+  --color-surface:        #FFFFFF;
+  --color-surface-warm:   #FDF9F3;
+  --color-accent:         #2A7B9B;
+  --color-accent-hover:   #1E6080;
+  --color-accent-light:   #E4F2F7;
+  --color-accent-muted:   #5BA3BF;
+  --color-success:        #2D8B55;
+  --color-success-light:  #E8F5EE;
+  --color-error:          #C93B3B;
+  --color-error-light:    #FDE8E8;
+  --color-info:           #7B6DAA;
+  --color-info-light:     #F0EDF8;
+  --color-actor-1:        #2A7B9B;
+  --color-actor-2:        #D94F30;
+  --color-actor-3:        #7B6DAA;
+  --color-actor-4:        #D4A843;
+  --color-actor-5:        #2D8B55;
+  --font-display: 'Bricolage Grotesque', Georgia, serif;
+  --font-body:    'DM Sans', -apple-system, sans-serif;
+  --font-mono:    'JetBrains Mono', 'Fira Code', monospace;
+  --text-xs:   0.75rem;
+  --text-sm:   0.875rem;
+  --text-base: 1rem;
+  --text-lg:   1.125rem;
+  --text-xl:   1.25rem;
+  --text-2xl:  1.5rem;
+  --text-3xl:  1.875rem;
+  --text-4xl:  2.25rem;
+  --text-5xl:  3rem;
+  --text-6xl:  3.75rem;
+  --leading-tight:  1.15;
+  --leading-snug:   1.3;
+  --leading-normal: 1.6;
+  --leading-loose:  1.8;
+  --space-1:  0.25rem;
+  --space-2:  0.5rem;
+  --space-3:  0.75rem;
+  --space-4:  1rem;
+  --space-5:  1.25rem;
+  --space-6:  1.5rem;
+  --space-8:  2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+  --space-20: 5rem;
+  --content-width:      800px;
+  --content-width-wide: 1000px;
+  --nav-height:         52px;
+  --radius-sm:  8px;
+  --radius-md:  12px;
+  --radius-lg:  16px;
+  --radius-full: 9999px;
+  --shadow-sm:  0 1px 2px rgba(44,42,40,0.05);
+  --shadow-md:  0 4px 12px rgba(44,42,40,0.08);
+  --shadow-lg:  0 8px 24px rgba(44,42,40,0.10);
+  --shadow-xl:  0 16px 48px rgba(44,42,40,0.12);
+  --ease-out:    cubic-bezier(0.16,1,0.3,1);
+  --ease-in-out: cubic-bezier(0.65,0,0.35,1);
+  --duration-fast:   150ms;
+  --duration-normal: 300ms;
+  --duration-slow:   500ms;
+  --stagger-delay:   120ms;
+}
+
+/* ===== RESET ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-snap-type: y proximity; scroll-behavior: smooth; font-size: 16px; }
+body {
+  font-family: var(--font-body);
+  color: var(--color-text);
+  background: var(--color-bg);
+  background-image: radial-gradient(ellipse at 20% 50%, rgba(42,123,155,0.04) 0%, transparent 50%);
+  line-height: var(--leading-normal);
+  overflow-x: hidden;
+}
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: var(--radius-full); }
+pre, code { white-space: pre-wrap; word-break: break-word; overflow-x: hidden; }
+
+/* ===== NAV ===== */
+.nav {
+  position: fixed; top: 0; left: 0; right: 0;
+  height: var(--nav-height);
+  background: rgba(250,247,242,0.92);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--color-border-light);
+  z-index: 1000;
+}
+.progress-bar {
+  position: absolute; top: 0; left: 0; height: 3px;
+  background: linear-gradient(90deg, var(--color-accent), var(--color-actor-3));
+  width: 0%; transition: width 0.1s linear;
+}
+.nav-inner {
+  max-width: var(--content-width-wide);
+  margin: 0 auto; height: 100%;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 var(--space-6);
+}
+.nav-title {
+  font-family: var(--font-display); font-weight: 700;
+  font-size: var(--text-sm); color: var(--color-text);
+}
+.nav-dots { display: flex; gap: var(--space-2); align-items: center; }
+.nav-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  border: 2px solid var(--color-text-muted);
+  background: transparent; cursor: pointer;
+  transition: all var(--duration-normal) var(--ease-out);
+  position: relative;
+}
+.nav-dot:hover { border-color: var(--color-accent); transform: scale(1.2); }
+.nav-dot.active { border-color: var(--color-accent); background: var(--color-accent); box-shadow: 0 0 0 3px var(--color-accent-light); }
+.nav-dot.visited { background: var(--color-accent); border-color: var(--color-accent); }
+.nav-dot-label {
+  position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+  background: var(--color-bg-code); color: #CDD6F4;
+  font-size: var(--text-xs); font-family: var(--font-body);
+  padding: var(--space-1) var(--space-3); border-radius: var(--radius-sm);
+  white-space: nowrap; opacity: 0; pointer-events: none;
+  transition: opacity var(--duration-fast);
+}
+.nav-dot:hover .nav-dot-label { opacity: 1; }
+
+/* ===== MODULE LAYOUT ===== */
+.module {
+  min-height: 100dvh; min-height: 100vh;
+  scroll-snap-align: start;
+  padding: var(--space-16) var(--space-6);
+  padding-top: calc(var(--nav-height) + var(--space-12));
+}
+.module-content { max-width: var(--content-width); margin: 0 auto; }
+.module-header { margin-bottom: var(--space-12); }
+.module-number {
+  font-family: var(--font-display); font-weight: 800;
+  font-size: var(--text-6xl); line-height: 1;
+  color: var(--color-accent); opacity: 0.15;
+  display: block; margin-bottom: var(--space-2);
+}
+.module-title {
+  font-family: var(--font-display); font-weight: 700;
+  font-size: var(--text-4xl); line-height: var(--leading-tight);
+  color: var(--color-text); margin-bottom: var(--space-3);
+}
+.module-subtitle {
+  font-size: var(--text-lg); color: var(--color-text-secondary);
+  line-height: var(--leading-normal); max-width: 600px;
+}
+.screen { margin-bottom: var(--space-16); }
+.screen-heading {
+  font-family: var(--font-display); font-weight: 600;
+  font-size: var(--text-2xl); margin-bottom: var(--space-6);
+  color: var(--color-text);
+}
+.screen p {
+  font-size: var(--text-base); line-height: var(--leading-loose);
+  color: var(--color-text); margin-bottom: var(--space-4);
+}
+
+/* ===== ANIMATIONS ===== */
+.animate-in {
+  opacity: 0; transform: translateY(20px);
+  transition: opacity var(--duration-slow) var(--ease-out),
+              transform var(--duration-slow) var(--ease-out);
+}
+.animate-in.visible { opacity: 1; transform: translateY(0); }
+.stagger-children > .animate-in {
+  transition-delay: calc(var(--stagger-index, 0) * var(--stagger-delay));
+}
+
+/* ===== TRANSLATION BLOCKS ===== */
+.translation-block {
+  display: grid; grid-template-columns: 1fr 1fr;
+  border-radius: var(--radius-md); overflow: hidden;
+  box-shadow: var(--shadow-md); margin: var(--space-8) 0;
+}
+.translation-code {
+  background: var(--color-bg-code); color: #CDD6F4;
+  padding: var(--space-6); font-family: var(--font-mono);
+  font-size: var(--text-sm); line-height: 1.7;
+  position: relative; overflow-x: hidden;
+}
+.translation-code pre, .translation-code code {
+  white-space: pre-wrap; word-break: break-word; overflow-x: hidden;
+}
+.translation-english {
+  background: var(--color-surface-warm); padding: var(--space-6);
+  font-size: var(--text-sm); line-height: 1.7;
+  border-left: 3px solid var(--color-accent);
+}
+.translation-label {
+  display: block; font-size: var(--text-xs); text-transform: uppercase;
+  letter-spacing: 0.1em; opacity: 0.5; margin-bottom: var(--space-3);
+  font-family: var(--font-mono);
+}
+.tl { margin-bottom: var(--space-3); color: var(--color-text-secondary); }
+.tl:last-child { margin-bottom: 0; }
+.code-keyword  { color: #CBA6F7; }
+.code-string   { color: #A6E3A1; }
+.code-function { color: #89B4FA; }
+.code-comment  { color: #6C7086; }
+.code-number   { color: #FAB387; }
+.code-property { color: #F9E2AF; }
+.code-operator { color: #94E2D5; }
+@media (max-width: 768px) {
+  .translation-block { grid-template-columns: 1fr; }
+  .translation-english { border-left: none; border-top: 3px solid var(--color-accent); }
+}
+
+/* ===== PATTERN CARDS ===== */
+.pattern-cards {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: var(--space-4); margin: var(--space-8) 0;
+}
+.pattern-card {
+  background: var(--color-surface); border-radius: var(--radius-md);
+  padding: var(--space-6); box-shadow: var(--shadow-sm);
+  transition: transform var(--duration-normal) var(--ease-out), box-shadow var(--duration-normal);
+}
+.pattern-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
+.pattern-icon {
+  width: 40px; height: 40px; border-radius: var(--radius-sm);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.25rem; margin-bottom: var(--space-3);
+}
+.pattern-title { font-family: var(--font-display); font-weight: 600; font-size: var(--text-base); margin-bottom: var(--space-2); }
+.pattern-desc { font-size: var(--text-sm); color: var(--color-text-secondary); line-height: var(--leading-normal); }
+
+/* ===== CALLOUT BOXES ===== */
+.callout {
+  display: flex; gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  border-radius: var(--radius-md); margin: var(--space-8) 0;
+  border-left: 4px solid;
+}
+.callout-accent  { background: var(--color-accent-light);  border-color: var(--color-accent); }
+.callout-info    { background: var(--color-info-light);    border-color: var(--color-info); }
+.callout-success { background: var(--color-success-light); border-color: var(--color-success); }
+.callout-warning { background: var(--color-error-light);   border-color: var(--color-error); }
+.callout-icon { font-size: 1.5rem; flex-shrink: 0; }
+.callout-title { font-weight: 600; display: block; margin-bottom: var(--space-1); }
+.callout-content p { margin: 0; font-size: var(--text-sm); line-height: var(--leading-normal); }
+
+/* ===== STEP CARDS ===== */
+.step-cards { display: flex; flex-direction: column; gap: var(--space-3); margin: var(--space-8) 0; }
+.step-card {
+  display: flex; align-items: flex-start; gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  background: var(--color-surface); border-radius: var(--radius-md);
+  border-left: 3px solid var(--color-accent); box-shadow: var(--shadow-sm);
+}
+.step-num {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--color-accent); color: white; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display); flex-shrink: 0; font-size: var(--text-xs);
+}
+.step-body strong { display: block; font-weight: 600; margin-bottom: var(--space-1); }
+.step-body p { margin: 0; color: var(--color-text-secondary); font-size: var(--text-sm); }
+
+/* ===== ICON ROWS ===== */
+.icon-rows { display: flex; flex-direction: column; gap: var(--space-4); margin: var(--space-8) 0; }
+.icon-row {
+  display: flex; align-items: center; gap: var(--space-4);
+  padding: var(--space-4); background: var(--color-surface);
+  border-radius: var(--radius-md); box-shadow: var(--shadow-sm);
+}
+.icon-row p { margin: 0; color: var(--color-text-secondary); font-size: var(--text-sm); }
+.icon-circle {
+  width: 48px; height: 48px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.25rem; flex-shrink: 0;
+}
+
+/* ===== FLOW STEPS ===== */
+.flow-steps {
+  display: flex; align-items: center; gap: var(--space-3);
+  margin: var(--space-8) 0; flex-wrap: wrap;
+}
+.flow-step {
+  background: var(--color-surface); border-radius: var(--radius-md);
+  padding: var(--space-4) var(--space-5); box-shadow: var(--shadow-sm);
+  text-align: center; flex: 1; min-width: 110px;
+}
+.flow-step-num {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--color-accent); color: white;
+  font-weight: 700; font-size: var(--text-xs);
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto var(--space-2);
+}
+.flow-step p { font-size: var(--text-xs); color: var(--color-text-secondary); margin: 0; }
+.flow-arrow { color: var(--color-accent-muted); font-size: 1.5rem; flex-shrink: 0; }
+@media (max-width: 480px) {
+  .flow-steps { flex-direction: column; }
+  .flow-arrow { transform: rotate(90deg); }
+}
+
+/* ===== QUIZ ===== */
+.quiz-container { margin: var(--space-8) 0; }
+.quiz-question-block { margin-bottom: var(--space-8); }
+.quiz-question {
+  font-family: var(--font-display); font-weight: 600;
+  font-size: var(--text-lg); margin-bottom: var(--space-4); color: var(--color-text);
+}
+.quiz-options { display: flex; flex-direction: column; gap: var(--space-2); }
+.quiz-option {
+  display: flex; align-items: center; gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 2px solid var(--color-border); border-radius: var(--radius-sm);
+  background: var(--color-surface); cursor: pointer; width: 100%;
+  text-align: left; font-size: var(--text-sm); font-family: var(--font-body);
+  transition: border-color var(--duration-fast), background var(--duration-fast);
+}
+.quiz-option:hover:not(:disabled) { border-color: var(--color-accent-muted); }
+.quiz-option.selected  { border-color: var(--color-accent);  background: var(--color-accent-light); }
+.quiz-option.correct   { border-color: var(--color-success); background: var(--color-success-light); }
+.quiz-option.incorrect { border-color: var(--color-error);   background: var(--color-error-light); }
+.quiz-option-radio {
+  width: 18px; height: 18px; border-radius: 50%;
+  border: 2px solid var(--color-border); flex-shrink: 0;
+  transition: all var(--duration-fast);
+}
+.quiz-option.selected  .quiz-option-radio { border-color: var(--color-accent);  background: var(--color-accent);  box-shadow: inset 0 0 0 3px white; }
+.quiz-option.correct   .quiz-option-radio { border-color: var(--color-success); background: var(--color-success); box-shadow: inset 0 0 0 3px white; }
+.quiz-option.incorrect .quiz-option-radio { border-color: var(--color-error);   background: var(--color-error);   box-shadow: inset 0 0 0 3px white; }
+.quiz-feedback {
+  max-height: 0; overflow: hidden; opacity: 0;
+  transition: max-height var(--duration-normal), opacity var(--duration-normal);
+  border-radius: var(--radius-sm); font-size: var(--text-sm);
+}
+.quiz-feedback.show { max-height: 200px; opacity: 1; padding: var(--space-3); margin-top: var(--space-2); }
+.quiz-feedback.success { background: var(--color-success-light); color: var(--color-success); }
+.quiz-feedback.error   { background: var(--color-error-light);   color: var(--color-error); }
+.quiz-feedback.warning { background: var(--color-accent-light);  color: var(--color-accent); }
+.quiz-actions { display: flex; gap: var(--space-3); margin-top: var(--space-6); }
+.btn {
+  padding: var(--space-3) var(--space-6); border-radius: var(--radius-sm);
+  font-family: var(--font-body); font-weight: 600; font-size: var(--text-sm);
+  cursor: pointer; border: none; transition: all var(--duration-fast);
+}
+.btn-primary   { background: var(--color-accent); color: white; }
+.btn-primary:hover   { background: var(--color-accent-hover); }
+.btn-secondary { background: var(--color-surface); color: var(--color-text); border: 2px solid var(--color-border); }
+.btn-secondary:hover { border-color: var(--color-accent-muted); }
+
+/* ===== CHAT ANIMATION ===== */
+.chat-window {
+  background: var(--color-surface); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-md); overflow: hidden; margin: var(--space-8) 0;
+}
+.chat-header {
+  background: var(--color-accent); color: white;
+  padding: var(--space-3) var(--space-5);
+  font-family: var(--font-display); font-weight: 600; font-size: var(--text-sm);
+}
+.chat-messages {
+  padding: var(--space-5); min-height: 180px;
+  display: flex; flex-direction: column; gap: var(--space-4);
+}
+.chat-message { display: flex; gap: var(--space-3); align-items: flex-start; }
+.chat-avatar {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: white; font-weight: 700; font-size: var(--text-xs);
+  flex-shrink: 0; font-family: var(--font-display);
+}
+.chat-bubble { flex: 1; }
+.chat-sender { font-size: var(--text-xs); font-weight: 600; display: block; margin-bottom: var(--space-1); }
+.chat-bubble p {
+  background: var(--color-bg); border-radius: 0 var(--radius-md) var(--radius-md) var(--radius-md);
+  padding: var(--space-3) var(--space-4); font-size: var(--text-sm);
+  line-height: var(--leading-normal); display: inline-block; margin: 0;
+}
+.chat-typing { display: flex; gap: var(--space-3); align-items: center; padding: 0 var(--space-5) var(--space-3); }
+.chat-typing-dots { display: flex; gap: var(--space-1); }
+.typing-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--color-text-muted); animation: typingBounce 1.4s infinite;
+}
+.typing-dot:nth-child(2) { animation-delay: 0.2s; }
+.typing-dot:nth-child(3) { animation-delay: 0.4s; }
+@keyframes typingBounce {
+  0%, 60%, 100% { transform: translateY(0); }
+  30% { transform: translateY(-6px); }
+}
+.chat-controls {
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--color-border-light);
+  display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap;
+}
+.chat-progress { font-size: var(--text-xs); color: var(--color-text-muted); margin-left: auto; }
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== FLOW ANIMATION ===== */
+.flow-animation {
+  background: var(--color-surface); border-radius: var(--radius-lg);
+  padding: var(--space-6); box-shadow: var(--shadow-md); margin: var(--space-8) 0;
+}
+.flow-actors {
+  display: flex; justify-content: space-around; align-items: center;
+  margin-bottom: var(--space-6); flex-wrap: wrap; gap: var(--space-4);
+}
+.flow-actor {
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-2);
+  transition: all var(--duration-normal) var(--ease-out);
+}
+.flow-actor-icon {
+  width: 56px; height: 56px; border-radius: var(--radius-md);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.5rem; font-weight: 700; color: white;
+  transition: all var(--duration-normal) var(--ease-out);
+}
+.flow-actor span { font-size: var(--text-xs); color: var(--color-text-secondary); text-align: center; font-weight: 500; }
+.flow-actor.active .flow-actor-icon {
+  box-shadow: 0 0 0 3px var(--color-accent), 0 0 20px rgba(42,123,155,0.3);
+  transform: scale(1.1);
+}
+.flow-step-label {
+  text-align: center; font-size: var(--text-sm); color: var(--color-text-secondary);
+  min-height: 44px; padding: var(--space-3); background: var(--color-bg);
+  border-radius: var(--radius-sm); margin-bottom: var(--space-4);
+  line-height: var(--leading-normal);
+}
+.flow-controls { display: flex; gap: var(--space-2); justify-content: center; align-items: center; flex-wrap: wrap; }
+.flow-progress { font-size: var(--text-xs); color: var(--color-text-muted); }
+
+/* ===== COMPARE TABLE ===== */
+.compare-table { width: 100%; border-collapse: collapse; margin: var(--space-8) 0; font-size: var(--text-sm); }
+.compare-table th {
+  background: var(--color-accent); color: white;
+  padding: var(--space-3) var(--space-4); text-align: left;
+  font-family: var(--font-display); font-weight: 600;
+}
+.compare-table td { padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--color-border-light); }
+.compare-table tr:hover td { background: var(--color-accent-light); }
+.compare-table tr:last-child td { border-bottom: none; }
+.compare-table .hl { color: var(--color-accent); font-weight: 600; }
+
+/* ===== TRIPLE VISUAL ===== */
+.triple-visual {
+  display: flex; align-items: center; justify-content: center;
+  gap: var(--space-3); margin: var(--space-8) 0; flex-wrap: wrap;
+}
+.triple-node {
+  padding: var(--space-3) var(--space-5); border-radius: var(--radius-full);
+  font-weight: 600; font-size: var(--text-sm); font-family: var(--font-display);
+}
+.triple-subject   { background: var(--color-actor-1); color: white; }
+.triple-predicate { background: var(--color-actor-3); color: white; }
+.triple-object    { background: var(--color-actor-5); color: white; }
+.triple-arrow { color: var(--color-text-muted); font-size: 1.5rem; }
+
+/* ===== PIPELINE ===== */
+.pipeline {
+  display: flex; flex-direction: column;
+  border-radius: var(--radius-md); overflow: hidden;
+  box-shadow: var(--shadow-md); margin: var(--space-8) 0;
+}
+.pipeline-step {
+  display: flex; align-items: flex-start; gap: var(--space-4);
+  padding: var(--space-5) var(--space-6);
+  border-bottom: 1px solid var(--color-border-light);
+  background: var(--color-surface);
+  transition: background var(--duration-fast);
+}
+.pipeline-step:last-child { border-bottom: none; }
+.pipeline-step:hover { background: var(--color-accent-light); }
+.pipeline-step-num {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--color-accent); color: white;
+  font-weight: 700; font-size: var(--text-xs);
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; font-family: var(--font-display);
+}
+.pipeline-step-content strong { display: block; font-weight: 600; margin-bottom: var(--space-1); }
+.pipeline-step-content p { margin: 0; font-size: var(--text-sm); color: var(--color-text-secondary); }
+.pipeline-step-tools { display: flex; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-2); }
+.tool-badge {
+  font-size: var(--text-xs); font-family: var(--font-mono);
+  background: var(--color-bg-code); color: #CBA6F7;
+  padding: 2px var(--space-2); border-radius: var(--radius-sm);
+}
+
+/* ===== DIFF VISUAL ===== */
+.diff-visual {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: var(--space-4); margin: var(--space-8) 0;
+}
+.diff-card {
+  background: var(--color-surface); border-radius: var(--radius-md);
+  padding: var(--space-5); box-shadow: var(--shadow-sm);
+}
+.diff-card-title {
+  font-family: var(--font-display); font-weight: 700; font-size: var(--text-base);
+  margin-bottom: var(--space-4); padding-bottom: var(--space-3);
+  border-bottom: 2px solid var(--color-border-light);
+}
+.diff-item { display: flex; gap: var(--space-2); margin-bottom: var(--space-2); font-size: var(--text-sm); }
+@media (max-width: 600px) { .diff-visual { grid-template-columns: 1fr; } }
+
+/* ===== GRAPHRAG PIPELINE CARDS ===== */
+.graphrag-pipeline {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--space-4); margin: var(--space-8) 0;
+}
+.graphrag-step {
+  background: var(--color-surface); border-radius: var(--radius-md);
+  padding: var(--space-5); box-shadow: var(--shadow-sm);
+  border-top: 3px solid var(--color-accent); text-align: center;
+  transition: transform var(--duration-normal) var(--ease-out);
+}
+.graphrag-step:hover { transform: translateY(-4px); box-shadow: var(--shadow-md); }
+.graphrag-step-icon { font-size: 2rem; margin-bottom: var(--space-3); }
+.graphrag-step-title { font-family: var(--font-display); font-weight: 600; font-size: var(--text-sm); margin-bottom: var(--space-2); }
+.graphrag-step-desc { font-size: var(--text-xs); color: var(--color-text-secondary); line-height: var(--leading-normal); }
+
+/* ===== SCENARIO BLOCK ===== */
+.scenario-block { margin-bottom: var(--space-8); }
+.scenario-context {
+  background: var(--color-info-light); border-left: 4px solid var(--color-info);
+  padding: var(--space-4) var(--space-5);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  margin-bottom: var(--space-4);
+}
+.scenario-label {
+  font-size: var(--text-xs); font-family: var(--font-mono); text-transform: uppercase;
+  letter-spacing: 0.1em; color: var(--color-info); font-weight: 600;
+  display: block; margin-bottom: var(--space-2);
+}
+.scenario-context p { font-size: var(--text-sm); margin: 0; }
+
+/* ===== TERM TOOLTIPS ===== */
+.term {
+  border-bottom: 1.5px dashed var(--color-accent-muted);
+  cursor: pointer; position: relative;
+  transition: color var(--duration-fast), border-color var(--duration-fast);
+}
+.term:hover, .term.active { border-bottom-color: var(--color-accent); color: var(--color-accent); }
+.term-tooltip {
+  position: fixed; background: var(--color-bg-code); color: #CDD6F4;
+  padding: var(--space-3) var(--space-4); border-radius: var(--radius-sm);
+  font-size: var(--text-sm); font-family: var(--font-body);
+  line-height: var(--leading-normal);
+  width: max(200px, min(320px, 80vw));
+  box-shadow: var(--shadow-lg); pointer-events: none;
+  opacity: 0; transition: opacity var(--duration-fast); z-index: 10000;
+}
+.term-tooltip::after {
+  content: ''; position: absolute; top: 100%; left: 50%;
+  transform: translateX(-50%); border: 6px solid transparent;
+  border-top-color: var(--color-bg-code);
+}
+.term-tooltip.visible { opacity: 1; }
+.term-tooltip.flip::after { top: auto; bottom: 100%; border-top-color: transparent; border-bottom-color: var(--color-bg-code); }
+
+/* ===== HERO ===== */
+.hero {
+  min-height: 100dvh; min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--color-bg);
+  padding: var(--space-16) var(--space-6);
+  padding-top: calc(var(--nav-height) + var(--space-16));
+  scroll-snap-align: start;
+}
+.hero-content { max-width: var(--content-width); text-align: center; }
+.hero-badge {
+  display: inline-block; font-size: var(--text-xs); font-family: var(--font-mono);
+  text-transform: uppercase; letter-spacing: 0.1em;
+  background: var(--color-accent-light); color: var(--color-accent);
+  padding: var(--space-2) var(--space-4); border-radius: var(--radius-full);
+  margin-bottom: var(--space-6);
+}
+.hero-title {
+  font-family: var(--font-display); font-weight: 800;
+  font-size: clamp(2.5rem, 6vw, 4rem); line-height: var(--leading-tight);
+  color: var(--color-text); margin-bottom: var(--space-6);
+}
+.hero-title span { color: var(--color-accent); }
+.hero-subtitle {
+  font-size: var(--text-lg); color: var(--color-text-secondary);
+  line-height: var(--leading-loose); max-width: 560px;
+  margin: 0 auto var(--space-10);
+}
+.hero-modules {
+  display: flex; gap: var(--space-3); justify-content: center;
+  flex-wrap: wrap; margin-bottom: var(--space-10);
+}
+.hero-module-chip {
+  padding: var(--space-2) var(--space-4); border-radius: var(--radius-full);
+  font-size: var(--text-sm); font-weight: 500;
+  border: 2px solid var(--color-border);
+  background: var(--color-surface); color: var(--color-text-secondary);
+  cursor: pointer; transition: all var(--duration-fast);
+}
+.hero-module-chip:hover { border-color: var(--color-accent); color: var(--color-accent); }
+.hero-cta {
+  display: inline-flex; align-items: center; gap: var(--space-2);
+  background: var(--color-accent); color: white;
+  padding: var(--space-4) var(--space-8); border-radius: var(--radius-full);
+  font-family: var(--font-display); font-weight: 600; font-size: var(--text-base);
+  cursor: pointer; border: none;
+  transition: all var(--duration-normal) var(--ease-out);
+  box-shadow: var(--shadow-md);
+}
+.hero-cta:hover { background: var(--color-accent-hover); transform: translateY(-2px); box-shadow: var(--shadow-lg); }
+
+/* ===== RESPONSIVE ===== */
+@media (max-width: 768px) {
+  :root { --text-4xl: 1.875rem; --text-5xl: 2.25rem; --text-6xl: 3rem; }
+  .pattern-cards { grid-template-columns: 1fr 1fr; }
+  .graphrag-pipeline { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 480px) {
+  :root { --text-4xl: 1.5rem; --text-5xl: 1.875rem; --text-6xl: 2.25rem; }
+  .module { padding: var(--space-8) var(--space-4); padding-top: calc(var(--nav-height) + var(--space-8)); }
+  .pattern-cards { grid-template-columns: 1fr; }
+  .graphrag-pipeline { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="progress-bar" id="progress-bar"></div>
+  <div class="nav-inner">
+    <span class="nav-title">知识图谱 × GraphRAG</span>
+    <div class="nav-dots">
+      <button class="nav-dot" data-target="hero" onclick="scrollToSection('hero')">
+        <span class="nav-dot-label">课程介绍</span>
+      </button>
+      <button class="nav-dot" data-target="module-1" onclick="scrollToSection('module-1')">
+        <span class="nav-dot-label">模块一：基础概念</span>
+      </button>
+      <button class="nav-dot" data-target="module-2" onclick="scrollToSection('module-2')">
+        <span class="nav-dot-label">模块二：数据模型</span>
+      </button>
+      <button class="nav-dot" data-target="module-3" onclick="scrollToSection('module-3')">
+        <span class="nav-dot-label">模块三：构建全流程</span>
+      </button>
+      <button class="nav-dot" data-target="module-4" onclick="scrollToSection('module-4')">
+        <span class="nav-dot-label">模块四：GraphRAG</span>
+      </button>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero" id="hero">
+  <div class="hero-content animate-in">
+    <span class="hero-badge">系统性完整课程 · 4 个模块</span>
+    <h1 class="hero-title">知识图谱<br>与 <span>GraphRAG</span></h1>
+    <p class="hero-subtitle">从三元组到多跳推理，从 Neo4j 到 LLM 增强生成。面向具备基础数据库与 NLP 知识的学习者，由浅入深，直达前沿。</p>
+    <div class="hero-modules">
+      <span class="hero-module-chip" onclick="scrollToSection('module-1')">01 · 基础概念</span>
+      <span class="hero-module-chip" onclick="scrollToSection('module-2')">02 · 数据模型</span>
+      <span class="hero-module-chip" onclick="scrollToSection('module-3')">03 · 构建全流程</span>
+      <span class="hero-module-chip" onclick="scrollToSection('module-4')">04 · GraphRAG</span>
+    </div>
+    <button class="hero-cta" onclick="scrollToSection('module-1')">开始学习 →</button>
+  </div>
+</section>
+
+<!-- ===== MODULE 1 ===== -->
+<section class="module" id="module-1" style="background: var(--color-bg-warm)">
+  <div class="module-content">
+    <header class="module-header animate-in">
+      <span class="module-number">01</span>
+      <h1 class="module-title">知识图谱基础概念</h1>
+      <p class="module-subtitle">理解知识图谱的本质：它不只是一张"图"，而是一种让机器理解世界的语言。</p>
+    </header>
+
+    <!-- 1.1 什么是知识图谱 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">知识图谱是什么？</h2>
+      <p>想象一下图书馆的<span class="term" data-definition="索引卡片系统：图书馆用来记录每本书的作者、主题、出版年份，以及与其他书籍关联关系的卡片系统。知识图谱做的事情与此类似，只是规模更大、关系更丰富。">索引卡片系统</span>——每张卡片不仅记录一本书的信息，还标注了"这本书的作者还写了哪些书"、"这个主题与哪些主题相关"。知识图谱就是这样一个系统：用<strong>节点</strong>表示事物，用<strong>边</strong>表示关系，构建出一张可以被机器理解和推理的语义网络。</p>
+
+      <div class="triple-visual animate-in">
+        <div class="triple-node triple-subject">爱因斯坦</div>
+        <div class="triple-arrow">→</div>
+        <div class="triple-node triple-predicate">提出了</div>
+        <div class="triple-arrow">→</div>
+        <div class="triple-node triple-object">相对论</div>
+      </div>
+
+      <p>上面这个结构叫做<span class="term" data-definition="三元组（Triple）：知识图谱的最小单位，由「主语–谓语–宾语」三部分组成，例如「爱因斯坦–提出了–相对论」。就像一句最简单的陈述句，把一个事实编码成机器可读的格式。">三元组（Triple）</span>，是知识图谱的最小单位。格式永远是：<strong>主语（Subject）→ 谓语（Predicate）→ 宾语（Object）</strong>。</p>
+
+      <div class="callout callout-accent animate-in">
+        <div class="callout-icon">💡</div>
+        <div class="callout-content">
+          <strong class="callout-title">核心洞察：知识 = 实体 + 关系</strong>
+          <p>人类的知识本质上是"事物"与"事物之间关系"的集合。知识图谱把这个直觉形式化了——任何可以用"A 与 B 有某种关系"表达的事实，都可以存入知识图谱。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1.2 四大核心组成 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">四大核心组成</h2>
+      <div class="pattern-cards stagger-children">
+        <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-1)">
+          <div class="pattern-icon" style="background: var(--color-actor-1)">🔵</div>
+          <h4 class="pattern-title">实体（Entity）</h4>
+          <p class="pattern-desc">现实世界中可以独立存在的"事物"。人物、地点、组织、概念都是实体。例如：「北京」「苹果公司」「机器学习」。</p>
+        </div>
+        <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-2)">
+          <div class="pattern-icon" style="background: var(--color-actor-2)">🔗</div>
+          <h4 class="pattern-title">关系（Relation）</h4>
+          <p class="pattern-desc">连接两个实体的有向边，描述它们之间的语义联系。例如：「创立于」「位于」「属于」「发表了」。</p>
+        </div>
+        <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-3)">
+          <div class="pattern-icon" style="background: var(--color-actor-3)">🏷️</div>
+          <h4 class="pattern-title">属性（Attribute）</h4>
+          <p class="pattern-desc">描述实体自身特征的键值对。例如：「爱因斯坦.出生年份 = 1879」「北京.人口 = 2100万」。</p>
+        </div>
+        <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-4)">
+          <div class="pattern-icon" style="background: var(--color-actor-4)">📐</div>
+          <h4 class="pattern-title">模式（Schema）</h4>
+          <p class="pattern-desc">定义图谱的"蓝图"：有哪些实体类型、哪些关系类型、每种类型有哪些属性。相当于数据库的表结构定义。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1.3 与传统数据库对比 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">知识图谱 vs 关系型数据库 vs 本体</h2>
+      <p>三者都是组织知识的方式，但侧重点截然不同。理解这个区别，能帮你在实际项目中做出正确的技术选型。</p>
+      <table class="compare-table animate-in">
+        <thead>
+          <tr>
+            <th>维度</th>
+            <th>关系型数据库</th>
+            <th>本体（Ontology）</th>
+            <th>知识图谱</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td><strong>核心结构</strong></td><td>表格（行×列）</td><td>类层次+约束规则</td><td class="hl">节点+有向边</td></tr>
+          <tr><td><strong>关系表达</strong></td><td>外键 JOIN，固定 Schema</td><td>类与属性的逻辑定义</td><td class="hl">一等公民，灵活多样</td></tr>
+          <tr><td><strong>推理能力</strong></td><td>无</td><td>强（OWL 推理器）</td><td class="hl">中等（规则+嵌入）</td></tr>
+          <tr><td><strong>Schema 灵活性</strong></td><td>严格固定</td><td>严格定义</td><td class="hl">可半结构化</td></tr>
+          <tr><td><strong>典型用途</strong></td><td>事务处理、OLTP</td><td>领域建模、语义 Web</td><td class="hl">搜索增强、问答、推荐</td></tr>
+        </tbody>
+      </table>
+      <div class="callout callout-info animate-in">
+        <div class="callout-icon">🔍</div>
+        <div class="callout-content">
+          <strong class="callout-title">关键区别：关系是"一等公民"</strong>
+          <p>在关系型数据库中，"关系"只是外键约束，是二等公民。在知识图谱中，关系本身可以有属性（如"爱因斯坦在1905年发表了相对论"——"发表"这条边上有时间属性），这让它能表达更丰富的语义。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1.4 真实案例 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">真实世界中的知识图谱</h2>
+      <div class="icon-rows stagger-children">
+        <div class="icon-row animate-in">
+          <div class="icon-circle" style="background: var(--color-actor-1)">🔍</div>
+          <div>
+            <strong>Google Knowledge Graph</strong>
+            <p>当你搜索"爱因斯坦"时，右侧出现的信息卡片就来自 Google 的知识图谱。它包含超过 5000 亿个事实，支撑着搜索结果的语义理解。</p>
+          </div>
+        </div>
+        <div class="icon-row animate-in">
+          <div class="icon-circle" style="background: var(--color-actor-2)">🌐</div>
+          <div>
+            <strong>Wikidata</strong>
+            <p>维基百科背后的结构化数据库，包含超过 1 亿个条目，完全开放。是学术研究和开源项目最常用的知识图谱数据源。</p>
+          </div>
+        </div>
+        <div class="icon-row animate-in">
+          <div class="icon-circle" style="background: var(--color-actor-3)">🏥</div>
+          <div>
+            <strong>医疗知识图谱</strong>
+            <p>连接疾病、症状、药物、基因的图谱，支持辅助诊断和药物发现。UMLS（统一医学语言系统）包含超过 300 万个医学概念。</p>
+          </div>
+        </div>
+        <div class="icon-row animate-in">
+          <div class="icon-circle" style="background: var(--color-actor-4)">🏢</div>
+          <div>
+            <strong>企业级知识图谱</strong>
+            <p>阿里巴巴的商品知识图谱、美团的 POI 图谱、金融机构的风控图谱——连接企业内部数据孤岛，支撑智能搜索和推荐系统。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 1.5 核心术语 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">核心术语速查</h2>
+      <div class="step-cards animate-in">
+        <div class="step-card">
+          <div class="step-num" style="background: var(--color-actor-1); font-size: 0.6rem;">RDF</div>
+          <div class="step-body">
+            <strong>资源描述框架（Resource Description Framework）</strong>
+            <p><span class="term" data-definition="W3C 是制定 Web 标准的国际组织，RDF 是其制定的标准，用三元组（主语-谓语-宾语）描述资源之间的关系，每个元素都用 URI 标识，确保全球唯一性。">W3C 标准</span>，用三元组描述资源关系。每个节点和边都用 URI 唯一标识，是语义 Web 的基础。</p>
+          </div>
+        </div>
+        <div class="step-card">
+          <div class="step-num" style="background: var(--color-actor-2); font-size: 0.6rem;">OWL</div>
+          <div class="step-body">
+            <strong>Web 本体语言（Web Ontology Language）</strong>
+            <p>在 RDF 基础上增加了逻辑推理能力。可以定义"如果 A 是 B 的父类，且 C 是 A 的实例，则 C 也是 B 的实例"这样的推理规则。</p>
+          </div>
+        </div>
+        <div class="step-card">
+          <div class="step-num" style="background: var(--color-actor-3); font-size: 0.6rem;">SPARQL</div>
+          <div class="step-body">
+            <strong>RDF 图查询语言</strong>
+            <p>类似 SQL，但专为图结构设计。可以查询"所有在 2000 年后发表过论文、且与图灵奖得主合作过的研究者"这样的复杂模式。</p>
+          </div>
+        </div>
+        <div class="step-card">
+          <div class="step-num" style="background: var(--color-actor-4); font-size: 0.6rem;">KGE</div>
+          <div class="step-body">
+            <strong>知识图谱嵌入（Knowledge Graph Embedding）</strong>
+            <p>将实体和关系映射到低维向量空间，使得机器可以通过向量运算进行推理。TransE、RotatE 等是经典算法。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiz 1 -->
+    <section class="screen animate-in" id="quiz-1">
+      <h2 class="screen-heading">🧠 模块一 · 理解检验</h2>
+      <div class="quiz-container">
+        <div class="scenario-block">
+          <div class="scenario-context">
+            <span class="scenario-label">场景</span>
+            <p>你的团队正在为一家电商平台构建智能推荐系统。数据包括：用户购买记录、商品分类、品牌信息，以及"购买了 A 的用户也购买了 B"这类关联规则。</p>
+          </div>
+          <div class="quiz-question-block" data-correct="opt-c"
+               data-explain-correct="正确！知识图谱的核心优势就是能自然表达多跳关系路径，支持「用户→购买→商品→属于→品类→关联→其他商品」这样的链式推理，这是关系型数据库用 JOIN 很难高效实现的。"
+               data-explain-wrong="不对。速度、压缩率、无结构都不是知识图谱的核心优势。知识图谱的价值在于关系的一等公民地位和多跳路径推理能力。">
+            <h3 class="quiz-question">Q1. 相比传统关系型数据库，知识图谱在这个场景中最核心的优势是什么？</h3>
+            <div class="quiz-options">
+              <button class="quiz-option" data-value="opt-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>存储速度更快，查询延迟更低</span></button>
+              <button class="quiz-option" data-value="opt-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>数据压缩率更高，节省存储空间</span></button>
+              <button class="quiz-option" data-value="opt-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>可以自然表达「用户→购买→商品→属于→品类」的多跳关系，支持路径推理</span></button>
+              <button class="quiz-option" data-value="opt-d" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>不需要定义 Schema，完全无结构</span></button>
+            </div>
+            <div class="quiz-feedback" id="q1-1-fb"></div>
+          </div>
+        </div>
+
+        <div class="quiz-question-block" data-correct="opt-b"
+             data-explain-correct="完全正确！「爱因斯坦–提出了–相对论」就是一个标准三元组，由主语（Subject）、谓语（Predicate）、宾语（Object）三部分构成，是知识图谱存储事实的最小单位。"
+             data-explain-wrong="再想想。实体是单个节点，属性是键值对，Schema 是整体蓝图。把「主语–谓语–宾语」这个完整结构称为三元组（Triple）。">
+          <h3 class="quiz-question">Q2. 「爱因斯坦 → 提出了 → 相对论」这个结构在知识图谱中叫做什么？</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="opt-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>实体（Entity）</span></button>
+            <button class="quiz-option" data-value="opt-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>三元组（Triple）</span></button>
+            <button class="quiz-option" data-value="opt-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>属性（Attribute）</span></button>
+            <button class="quiz-option" data-value="opt-d" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>模式（Schema）</span></button>
+          </div>
+          <div class="quiz-feedback" id="q1-2-fb"></div>
+        </div>
+
+        <div class="quiz-question-block" data-correct="opt-a"
+             data-explain-correct="正确！OWL 本体配合推理器，正是为了支持这种「如果满足条件 X 和 Y，则可以推断 Z」的逻辑推理而设计的。医疗诊断规则天然适合用 OWL 表达。"
+             data-explain-wrong="MySQL 和 JSON 文件都没有推理能力，只能存储和查询已有数据，无法自动推断新事实。OWL 推理器才是解决这类逻辑推断问题的正确工具。">
+          <h3 class="quiz-question">Q3. 你需要为医院构建系统，要求能推理出"如果患者有症状X且症状Y，则可能患有疾病Z"。哪种技术最适合？</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="opt-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>OWL 本体 + 推理器，定义疾病与症状的逻辑规则</span></button>
+            <button class="quiz-option" data-value="opt-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>MySQL 关系型数据库，用 JOIN 查询症状表</span></button>
+            <button class="quiz-option" data-value="opt-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>普通 JSON 文件存储症状列表</span></button>
+            <button class="quiz-option" data-value="opt-d" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>Excel 表格，手动维护症状-疾病对应关系</span></button>
+          </div>
+          <div class="quiz-feedback" id="q1-3-fb"></div>
+        </div>
+
+        <div class="quiz-actions">
+          <button class="btn btn-primary" onclick="checkQuiz('quiz-1')">提交答案</button>
+          <button class="btn btn-secondary" onclick="resetQuiz('quiz-1')">重新作答</button>
+        </div>
+        <div class="quiz-overall-feedback" id="quiz-1-overall" style="margin-top: var(--space-4); font-size: var(--text-sm);"></div>
+      </div>
+    </section>
+
+  </div>
+</section>
+<!-- ===== MODULE 2 ===== -->
+<section class="module" id="module-2" style="background: var(--color-bg)">
+  <div class="module-content">
+    <header class="module-header animate-in">
+      <span class="module-number">02</span>
+      <h1 class="module-title">经典模式与数据模型</h1>
+      <p class="module-subtitle">RDF 三元组 vs 属性图——两种截然不同的世界观，各有其适用的战场。</p>
+    </header>
+
+    <!-- 2.1 RDF 模型 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">RDF：万物皆可用 URI 描述</h2>
+      <p>想象一下互联网上的每个网页都有一个唯一地址（URL）。<span class="term" data-definition="RDF（资源描述框架）把这个思路推广到数据：不只是网页，任何事物——人、地点、概念——都可以用一个全球唯一的 URI 来标识，然后用三元组描述它们之间的关系。">RDF</span> 把这个思路推广到数据世界：用 <span class="term" data-definition="URI（统一资源标识符）：一个全球唯一的字符串，用来标识某个资源。网址（URL）是 URI 的一种。在 RDF 中，每个实体和关系都有自己的 URI，确保不同数据源的数据可以无歧义地合并。">URI</span> 标识一切，用三元组连接一切。</p>
+
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">RDF TURTLE 语法</span>
+          <pre><code><span class="code-comment"># 声明命名空间前缀</span>
+<span class="code-keyword">@prefix</span> <span class="code-property">ex:</span> <span class="code-string">&lt;http://example.org/&gt;</span> .
+<span class="code-keyword">@prefix</span> <span class="code-property">schema:</span> <span class="code-string">&lt;http://schema.org/&gt;</span> .
+
+<span class="code-comment"># 三元组：主语 谓语 宾语</span>
+<span class="code-property">ex:Einstein</span>
+  <span class="code-function">schema:name</span>      <span class="code-string">"Albert Einstein"</span> ;
+  <span class="code-function">schema:birthDate</span> <span class="code-string">"1879-03-14"</span> ;
+  <span class="code-function">ex:proposed</span>     <span class="code-property">ex:TheoryOfRelativity</span> .</code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">逐行解读</span>
+          <div class="translation-lines">
+            <p class="tl">声明简写前缀 <code>ex:</code>，代替冗长的完整 URI</p>
+            <p class="tl">引入 schema.org 的标准词汇表，复用已有定义</p>
+            <p class="tl">主语：爱因斯坦这个实体（用 URI 唯一标识）</p>
+            <p class="tl">属性：他的名字是字符串 "Albert Einstein"</p>
+            <p class="tl">属性：出生日期</p>
+            <p class="tl">关系：他「提出了」相对论（宾语也是一个实体 URI）</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout-accent animate-in">
+        <div class="callout-icon">🌐</div>
+        <div class="callout-content">
+          <strong class="callout-title">RDF 的超能力：数据互联</strong>
+          <p>因为所有实体都用全球唯一的 URI 标识，来自不同数据源的 RDF 数据可以自动合并。Wikidata 里的爱因斯坦和 DBpedia 里的爱因斯坦，只要 URI 相同，就是同一个节点——这就是「链接数据（Linked Data）」的核心思想。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.2 属性图模型 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">属性图：更贴近工程师直觉的模型</h2>
+      <p>如果说 RDF 是学术界的语言，那<span class="term" data-definition="属性图（Property Graph）：一种图数据模型，节点和边都可以直接携带属性（键值对）。Neo4j 是最流行的属性图数据库。相比 RDF，属性图更直观，更容易被工程师上手。">属性图</span>就是工程师的语言。Neo4j 的 <span class="term" data-definition="Cypher：Neo4j 的图查询语言，语法直观，用 (节点)-[关系]->(节点) 的箭头符号描述图模式，比 SPARQL 更容易学习。">Cypher</span> 查询语言让图操作变得像写英语一样自然：</p>
+
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">NEO4J CYPHER</span>
+          <pre><code><span class="code-comment">// 创建节点和关系</span>
+<span class="code-keyword">CREATE</span> (e:Person {
+  <span class="code-property">name</span>: <span class="code-string">"Albert Einstein"</span>,
+  <span class="code-property">born</span>: <span class="code-number">1879</span>
+})
+<span class="code-keyword">CREATE</span> (t:Theory {
+  <span class="code-property">name</span>: <span class="code-string">"Theory of Relativity"</span>,
+  <span class="code-property">year</span>: <span class="code-number">1905</span>
+})
+<span class="code-keyword">CREATE</span> (e)-[:<span class="code-function">PROPOSED</span> {
+  <span class="code-property">year</span>: <span class="code-number">1905</span>
+}]->(t)
+
+<span class="code-comment">// 查询：找到爱因斯坦提出的所有理论</span>
+<span class="code-keyword">MATCH</span> (p:Person {<span class="code-property">name</span>: <span class="code-string">"Einstein"</span>})
+      -[:<span class="code-function">PROPOSED</span>]->(t:Theory)
+<span class="code-keyword">RETURN</span> t.name, t.year</code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">逐行解读</span>
+          <div class="translation-lines">
+            <p class="tl">创建一个「人物」节点，带有姓名和出生年份属性</p>
+            <p class="tl">创建一个「理论」节点，带有名称和年份属性</p>
+            <p class="tl">创建一条「提出了」关系，关系本身也有属性（年份）——这是属性图的独特优势</p>
+            <p class="tl">查询语句：找到名叫爱因斯坦的人...</p>
+            <p class="tl">...通过「提出了」关系连接到的所有理论节点</p>
+            <p class="tl">返回理论的名称和年份</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.3 RDF vs 属性图 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">何时选 RDF？何时选属性图？</h2>
+      <div class="diff-visual animate-in">
+        <div class="diff-card">
+          <div class="diff-card-title" style="color: var(--color-actor-3)">✅ 选 RDF 当你需要...</div>
+          <div class="diff-item"><span>🌐</span><span>跨机构数据互联（政府、学术、开放数据）</span></div>
+          <div class="diff-item"><span>🔗</span><span>与语义 Web 标准（schema.org）集成</span></div>
+          <div class="diff-item"><span>🧠</span><span>OWL 推理能力（自动推断隐含事实）</span></div>
+          <div class="diff-item"><span>📚</span><span>学术研究、知识库发布（Wikidata 风格）</span></div>
+          <div class="diff-item"><span>🔄</span><span>数据长期存档，需要标准化互操作性</span></div>
+        </div>
+        <div class="diff-card">
+          <div class="diff-card-title" style="color: var(--color-accent)">✅ 选属性图当你需要...</div>
+          <div class="diff-item"><span>⚡</span><span>高性能图遍历（社交网络、推荐系统）</span></div>
+          <div class="diff-item"><span>👨‍💻</span><span>工程团队快速上手，Cypher 比 SPARQL 更直观</span></div>
+          <div class="diff-item"><span>🏢</span><span>企业内部知识图谱（不需要跨机构互联）</span></div>
+          <div class="diff-item"><span>🔍</span><span>GraphRAG、智能搜索、欺诈检测等应用</span></div>
+          <div class="diff-item"><span>🛠️</span><span>需要丰富的生态工具（Neo4j 有完整可视化）</span></div>
+        </div>
+      </div>
+      <div class="callout callout-success animate-in">
+        <div class="callout-icon">🎯</div>
+        <div class="callout-content">
+          <strong class="callout-title">实用建议</strong>
+          <p>如果你在构建企业级应用（推荐、搜索、问答），选 Neo4j 属性图。如果你在做开放数据发布或需要与语义 Web 集成，选 RDF + SPARQL。两者并不互斥——很多大型系统同时使用两种模型。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.4 OWL 推理 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">OWL：让图谱会「思考」</h2>
+      <p><span class="term" data-definition="OWL（Web 本体语言）：在 RDF 基础上增加了描述逻辑能力，可以定义类的层次关系、属性约束、等价关系等，配合推理器可以自动推断出图谱中未显式存储的事实。">OWL</span> 让知识图谱具备了自动推理能力。就像侦探从已知线索推断出未知事实，OWL 推理器可以从已有三元组推断出新的三元组：</p>
+
+      <div class="flow-steps animate-in">
+        <div class="flow-step">
+          <div class="flow-step-num">规则</div>
+          <p>「哺乳动物」是「动物」的子类</p>
+        </div>
+        <div class="flow-arrow">+</div>
+        <div class="flow-step">
+          <div class="flow-step-num">事实</div>
+          <p>「狗」是「哺乳动物」的实例</p>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="flow-step-num">推断</div>
+          <p>「狗」也是「动物」的实例（自动推断）</p>
+        </div>
+      </div>
+
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">OWL / TURTLE</span>
+          <pre><code><span class="code-comment"># 定义类层次</span>
+<span class="code-property">ex:Mammal</span> <span class="code-function">rdfs:subClassOf</span> <span class="code-property">ex:Animal</span> .
+
+<span class="code-comment"># 定义对称关系（A是B的兄弟 → B也是A的兄弟）</span>
+<span class="code-property">ex:isSiblingOf</span>
+  <span class="code-keyword">a</span> <span class="code-function">owl:SymmetricProperty</span> .
+
+<span class="code-comment"># 定义传递关系（A是B祖先，B是C祖先 → A是C祖先）</span>
+<span class="code-property">ex:isAncestorOf</span>
+  <span class="code-keyword">a</span> <span class="code-function">owl:TransitiveProperty</span> .</code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">逐行解读</span>
+          <div class="translation-lines">
+            <p class="tl">声明「哺乳动物」是「动物」的子类——推理器会自动继承所有动物的属性</p>
+            <p class="tl">声明「是兄弟姐妹」是对称关系——如果 A 是 B 的兄弟，则 B 也是 A 的兄弟（无需重复存储）</p>
+            <p class="tl">声明「是祖先」是传递关系——如果 A 是 B 的祖先，B 是 C 的祖先，则 A 也是 C 的祖先</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2.5 SPARQL -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">SPARQL：图谱的查询语言</h2>
+      <p><span class="term" data-definition="SPARQL（SPARQL Protocol and RDF Query Language）：专为 RDF 图设计的查询语言，语法类似 SQL，但用「模式匹配」而非「表连接」来检索数据。">SPARQL</span> 的核心思想是「模式匹配」——你描述你想找的图模式，数据库返回所有匹配的子图：</p>
+
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">SPARQL 查询示例</span>
+          <pre><code><span class="code-keyword">SELECT</span> ?person ?award
+<span class="code-keyword">WHERE</span> {
+  ?person <span class="code-function">rdf:type</span>    <span class="code-property">ex:Scientist</span> .
+  ?person <span class="code-function">ex:wonAward</span> ?award .
+  ?award  <span class="code-function">rdf:type</span>    <span class="code-property">ex:NobelPrize</span> .
+  ?person <span class="code-function">ex:bornIn</span>   ?country .
+  <span class="code-keyword">FILTER</span>(?country = <span class="code-string">"Germany"</span>)
+}
+<span class="code-keyword">ORDER BY</span> ?person</code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">逐行解读</span>
+          <div class="translation-lines">
+            <p class="tl">我想要返回「人物」和「奖项」两个变量</p>
+            <p class="tl">条件开始：这个人必须是「科学家」类型</p>
+            <p class="tl">这个人必须获得了某个奖项</p>
+            <p class="tl">这个奖项必须是「诺贝尔奖」类型</p>
+            <p class="tl">这个人必须出生在某个国家</p>
+            <p class="tl">过滤：只要出生在德国的</p>
+            <p class="tl">按人名排序返回结果</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiz 2 -->
+    <section class="screen animate-in" id="quiz-2">
+      <h2 class="screen-heading">🧠 模块二 · 理解检验</h2>
+      <div class="quiz-container">
+        <div class="scenario-block">
+          <div class="scenario-context">
+            <span class="scenario-label">场景</span>
+            <p>你的公司要构建一个内部员工知识图谱，连接员工、项目、技能、部门。主要用途是智能搜索和组织架构分析。数据完全在公司内部，不需要与外部系统互联。</p>
+          </div>
+          <div class="quiz-question-block" data-correct="opt-b"
+               data-explain-correct="正确！内部企业应用不需要跨机构互联，Neo4j 属性图的 Cypher 语言更直观，工程团队上手快，查询性能好，生态工具完善，是这个场景的最佳选择。"
+               data-explain-wrong="RDF 的优势在于跨机构数据互联和语义 Web 集成，对于纯内部应用来说过于复杂。MySQL 和 MongoDB 在多跳关系查询上性能较差。">
+            <h3 class="quiz-question">Q1. 你会选择哪种数据模型？</h3>
+            <div class="quiz-options">
+              <button class="quiz-option" data-value="opt-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>RDF + SPARQL，因为它是 W3C 标准，更权威</span></button>
+              <button class="quiz-option" data-value="opt-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>Neo4j 属性图 + Cypher，工程团队上手快，查询性能好，生态完善</span></button>
+              <button class="quiz-option" data-value="opt-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>MySQL 关系型数据库，因为团队最熟悉</span></button>
+              <button class="quiz-option" data-value="opt-d" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>MongoDB 文档数据库，因为 JSON 格式灵活</span></button>
+            </div>
+            <div class="quiz-feedback" id="q2-1-fb"></div>
+          </div>
+        </div>
+
+        <div class="quiz-question-block" data-correct="opt-c"
+             data-explain-correct="完全正确！传递属性（TransitiveProperty）的语义就是：如果 A→B 且 B→C，则 A→C 自动成立。所以查询 A 的所有下属，推理器会自动包含直接下属 B 和间接下属 C。"
+             data-explain-wrong="传递属性的核心就是自动推断间接关系。推理器不会只返回直接下属，也不会报错——它会沿着传递链一路推断下去，返回所有层级的下属。">
+          <h3 class="quiz-question">Q2. OWL 定义了「上级」是传递属性，且「A 是 B 的上级，B 是 C 的上级」。查询「A 的所有下属」会返回什么？</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="opt-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>只返回 B（直接下属）</span></button>
+            <button class="quiz-option" data-value="opt-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>只返回 C（最终下属）</span></button>
+            <button class="quiz-option" data-value="opt-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>返回 B 和 C（传递推理，自动包含间接下属）</span></button>
+            <button class="quiz-option" data-value="opt-d" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>报错，因为没有直接存储 A→C 的关系</span></button>
+          </div>
+          <div class="quiz-feedback" id="q2-2-fb"></div>
+        </div>
+
+        <div class="quiz-actions">
+          <button class="btn btn-primary" onclick="checkQuiz('quiz-2')">提交答案</button>
+          <button class="btn btn-secondary" onclick="resetQuiz('quiz-2')">重新作答</button>
+        </div>
+        <div class="quiz-overall-feedback" id="quiz-2-overall" style="margin-top: var(--space-4); font-size: var(--text-sm);"></div>
+      </div>
+    </section>
+
+  </div>
+</section>
+<!-- ===== MODULE 3 ===== -->
+<section class="module" id="module-3" style="background: var(--color-bg-warm)">
+  <div class="module-content">
+    <header class="module-header animate-in">
+      <span class="module-number">03</span>
+      <h1 class="module-title">知识图谱构建全流程</h1>
+      <p class="module-subtitle">从原始数据到可查询的图谱，8 个步骤，每步都有工具和代码示例。</p>
+    </header>
+
+    <!-- 3.1 流程总览 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">构建流水线总览</h2>
+      <p>构建知识图谱就像建造一座城市：先规划蓝图，再采集建材，清洗加工，最后组装成型并持续维护。每个阶段都有专门的工具和方法论。</p>
+      <div class="pipeline animate-in">
+        <div class="pipeline-step">
+          <div class="pipeline-step-num">1</div>
+          <div class="pipeline-step-content">
+            <strong>定义范围与本体设计</strong>
+            <p>确定领域边界、实体类型、关系体系——这是整个图谱的「宪法」</p>
+            <div class="pipeline-step-tools"><span class="tool-badge">Protégé</span><span class="tool-badge">OWL</span><span class="tool-badge">draw.io</span></div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <div class="pipeline-step-num">2</div>
+          <div class="pipeline-step-content">
+            <strong>数据采集</strong>
+            <p>从结构化（DB/CSV）、半结构化（JSON/XML）、非结构化（文本/网页）多源采集</p>
+            <div class="pipeline-step-tools"><span class="tool-badge">Scrapy</span><span class="tool-badge">Apache Kafka</span><span class="tool-badge">Pandas</span></div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <div class="pipeline-step-num">3</div>
+          <div class="pipeline-step-content">
+            <strong>数据清洗与预处理</strong>
+            <p>去重、归一化、缺失值处理——垃圾进，垃圾出</p>
+            <div class="pipeline-step-tools"><span class="tool-badge">Pandas</span><span class="tool-badge">OpenRefine</span><span class="tool-badge">Dedupe</span></div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <div class="pipeline-step-num">4</div>
+          <div class="pipeline-step-content">
+            <strong>知识抽取</strong>
+            <p>NER（命名实体识别）+ RE（关系抽取）——从文本中挖掘三元组</p>
+            <div class="pipeline-step-tools"><span class="tool-badge">spaCy</span><span class="tool-badge">BERT</span><span class="tool-badge">Stanford OpenIE</span></div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <div class="pipeline-step-num">5</div>
+          <div class="pipeline-step-content">
+            <strong>知识融合</strong>
+            <p>实体对齐、消歧——确保「苹果公司」和「Apple Inc.」是同一个节点</p>
+            <div class="pipeline-step-tools"><span class="tool-badge">DeepMatcher</span><span class="tool-badge">LIMES</span><span class="tool-badge">Silk</span></div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <div class="pipeline-step-num">6</div>
+          <div class="pipeline-step-content">
+            <strong>知识存储</strong>
+            <p>图数据库或三元组存储——选择合适的存储引擎</p>
+            <div class="pipeline-step-tools"><span class="tool-badge">Neo4j</span><span class="tool-badge">Amazon Neptune</span><span class="tool-badge">Apache Jena</span></div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <div class="pipeline-step-num">7</div>
+          <div class="pipeline-step-content">
+            <strong>知识推理与查询</strong>
+            <p>SPARQL/Cypher 查询 + 规则推理 + 嵌入式推理（KGE）</p>
+            <div class="pipeline-step-tools"><span class="tool-badge">SPARQL</span><span class="tool-badge">Cypher</span><span class="tool-badge">PyKEEN</span></div>
+          </div>
+        </div>
+        <div class="pipeline-step">
+          <div class="pipeline-step-num">8</div>
+          <div class="pipeline-step-content">
+            <strong>维护与更新</strong>
+            <p>增量更新、质量评估——图谱是活的，需要持续维护</p>
+            <div class="pipeline-step-tools"><span class="tool-badge">Apache Airflow</span><span class="tool-badge">Great Expectations</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3.2 知识抽取 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">步骤 4：知识抽取——从文本挖掘三元组</h2>
+      <p>这是整个流程中技术含量最高的环节。给定一段文本，我们需要自动识别出其中的<span class="term" data-definition="命名实体识别（NER）：从文本中自动识别出人名、地名、组织名、时间、数字等具有特定意义的词语，并标注其类型。是知识抽取的第一步。">命名实体</span>，并抽取它们之间的关系。</p>
+
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">PYTHON · spaCy NER</span>
+          <pre><code><span class="code-keyword">import</span> spacy
+
+<span class="code-comment"># 加载预训练的 Transformer 模型</span>
+nlp = spacy.<span class="code-function">load</span>(<span class="code-string">"en_core_web_trf"</span>)
+
+text = <span class="code-string">"Elon Musk founded SpaceX in 2002."</span>
+doc = <span class="code-function">nlp</span>(text)
+
+<span class="code-keyword">for</span> ent <span class="code-keyword">in</span> doc.ents:
+    <span class="code-function">print</span>(ent.text, ent.label_)
+
+<span class="code-comment"># 输出：
+# Elon Musk  PERSON
+# SpaceX     ORG
+# 2002       DATE</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">逐行解读</span>
+          <div class="translation-lines">
+            <p class="tl">导入 spaCy——工业级 NLP 工具包</p>
+            <p class="tl">加载基于 Transformer 的预训练模型（精度更高）</p>
+            <p class="tl">输入文本：一句关于马斯克创立 SpaceX 的句子</p>
+            <p class="tl">用模型处理文本，生成包含实体信息的文档对象</p>
+            <p class="tl">遍历识别出的所有命名实体，打印文本和类型</p>
+            <p class="tl">识别结果：人名、组织名、日期都被正确标注</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">PYTHON · 关系抽取（RE）</span>
+          <pre><code><span class="code-keyword">from</span> transformers <span class="code-keyword">import</span> pipeline
+
+<span class="code-comment"># 使用 REBEL 端到端关系抽取模型</span>
+re_pipe = <span class="code-function">pipeline</span>(
+    <span class="code-string">"text2text-generation"</span>,
+    model=<span class="code-string">"Babelscape/rebel-large"</span>
+)
+
+text = <span class="code-string">"Elon Musk founded SpaceX in 2002."</span>
+result = <span class="code-function">re_pipe</span>(text, max_length=<span class="code-number">512</span>)
+
+<span class="code-comment"># 解析输出的三元组：
+# subject:  Elon Musk
+# relation: founded by
+# object:   SpaceX</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">逐行解读</span>
+          <div class="translation-lines">
+            <p class="tl">从 HuggingFace Transformers 库导入 pipeline 工具</p>
+            <p class="tl">加载 REBEL 模型——专门训练用于端到端关系抽取的 BART 模型</p>
+            <p class="tl">输入原始文本，无需预先标注实体</p>
+            <p class="tl">模型直接输出结构化的三元组文本</p>
+            <p class="tl">解析结果：主语「Elon Musk」、关系「创立了」、宾语「SpaceX」</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3.3 知识融合 Chat -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">步骤 5：知识融合——解决「同名异实」与「异名同实」</h2>
+      <p>现实数据中，同一个实体可能有多种写法：「苹果公司」「Apple Inc.」「AAPL」。知识融合就是把这些不同的表述统一到同一个节点上。</p>
+
+      <div class="chat-window animate-in" id="chat-fusion">
+        <div class="chat-header">🔗 知识融合过程模拟</div>
+        <div class="chat-messages" id="chat-fusion-msgs">
+          <div class="chat-message" data-sender="extractor" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-1)">抽</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-1)">知识抽取器</span>
+              <p>我从数据源 A 抽取到「苹果公司」，从数据源 B 抽取到「Apple Inc.」，这是两个不同的节点吗？</p>
+            </div>
+          </div>
+          <div class="chat-message" data-sender="linker" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-2)">融</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-2)">实体链接器</span>
+              <p>让我检查……字符串相似度 0.72，但更重要的是，两者都链接到 Wikidata 的 Q312（苹果公司）。判定：同一实体！</p>
+            </div>
+          </div>
+          <div class="chat-message" data-sender="merger" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-3)">合</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-3)">图谱合并器</span>
+              <p>好的，我将两个节点合并为一个，保留所有属性，添加别名列表：["苹果公司", "Apple Inc.", "AAPL"]。</p>
+            </div>
+          </div>
+          <div class="chat-message" data-sender="extractor" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-1)">抽</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-1)">知识抽取器</span>
+              <p>还有一个问题：「苹果」在一篇文章里指水果，在另一篇里指公司，怎么区分？</p>
+            </div>
+          </div>
+          <div class="chat-message" data-sender="linker" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-2)">融</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-2)">实体链接器</span>
+              <p>这是「实体消歧（Entity Disambiguation）」问题。我会分析上下文——如果周围有「股票」「CEO」「iPhone」，就链接到公司；如果有「水果」「营养」，就链接到植物。</p>
+            </div>
+          </div>
+        </div>
+        <div class="chat-typing" id="chat-fusion-typing" style="display:none">
+          <div class="chat-avatar" id="chat-fusion-typing-avatar" style="background: var(--color-actor-1)">?</div>
+          <div class="chat-typing-dots">
+            <span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>
+          </div>
+        </div>
+        <div class="chat-controls">
+          <button class="btn btn-primary" onclick="chatNext('fusion')">下一条消息</button>
+          <button class="btn btn-secondary" onclick="chatAll('fusion')">全部播放</button>
+          <button class="btn btn-secondary" onclick="chatReset('fusion')">重播</button>
+          <span class="chat-progress" id="chat-fusion-progress">0 / 5 条消息</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3.4 知识存储 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">步骤 6：知识存储——选择合适的引擎</h2>
+      <div class="pattern-cards stagger-children">
+        <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-1)">
+          <div class="pattern-icon" style="background: var(--color-actor-1)">🔵</div>
+          <h4 class="pattern-title">Neo4j</h4>
+          <p class="pattern-desc">最流行的属性图数据库。原生图存储，Cypher 查询语言，完整的可视化工具。适合企业级应用和 GraphRAG。</p>
+        </div>
+        <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-2)">
+          <div class="pattern-icon" style="background: var(--color-actor-2)">☁️</div>
+          <h4 class="pattern-title">Amazon Neptune</h4>
+          <p class="pattern-desc">AWS 托管的图数据库，同时支持属性图（Gremlin）和 RDF（SPARQL）。适合云原生架构，免运维。</p>
+        </div>
+        <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-3)">
+          <div class="pattern-icon" style="background: var(--color-actor-3)">🦅</div>
+          <h4 class="pattern-title">Apache Jena</h4>
+          <p class="pattern-desc">Java 生态的 RDF 框架，内置 TDB 三元组存储和 SPARQL 引擎。适合学术研究和语义 Web 应用。</p>
+        </div>
+        <div class="pattern-card animate-in" style="border-top: 3px solid var(--color-actor-4)">
+          <div class="pattern-icon" style="background: var(--color-actor-4)">⚡</div>
+          <h4 class="pattern-title">Virtuoso</h4>
+          <p class="pattern-desc">高性能 RDF 三元组存储，DBpedia 和 Wikidata 的底层存储引擎。支持超大规模数据集（数十亿三元组）。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3.5 KGE -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">步骤 7：知识图谱嵌入（KGE）——让图谱会「预测」</h2>
+      <p><span class="term" data-definition="知识图谱嵌入（KGE）：将图谱中的实体和关系映射到低维向量空间，使得向量之间的数学运算能反映语义关系。TransE 的核心公式是 h + r ≈ t（头实体向量 + 关系向量 ≈ 尾实体向量）。">KGE</span> 的核心思想：把实体和关系都变成向量，然后用向量运算来预测缺失的三元组。</p>
+
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">PYTHON · PyKEEN TransE</span>
+          <pre><code><span class="code-keyword">from</span> pykeen.pipeline <span class="code-keyword">import</span> pipeline
+
+<span class="code-comment"># 训练 TransE 模型</span>
+result = <span class="code-function">pipeline</span>(
+    model=<span class="code-string">'TransE'</span>,
+    dataset=<span class="code-string">'FB15k237'</span>,
+    epochs=<span class="code-number">100</span>,
+    embedding_dim=<span class="code-number">128</span>
+)
+
+<span class="code-comment"># 链接预测：给定主语和谓语，预测宾语</span>
+model = result.model
+scores = model.<span class="code-function">predict_t</span>(
+    h=<span class="code-string">'Paris'</span>,
+    r=<span class="code-string">'capital_of'</span>
+)
+<span class="code-comment"># 返回最可能的宾语：France（置信度最高）</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">逐行解读</span>
+          <div class="translation-lines">
+            <p class="tl">导入 PyKEEN——专门用于知识图谱嵌入的 Python 库</p>
+            <p class="tl">使用 TransE 算法：核心思想是 h + r ≈ t</p>
+            <p class="tl">在 FB15k-237 基准数据集上训练 100 轮</p>
+            <p class="tl">嵌入维度 128——每个实体和关系用 128 维向量表示</p>
+            <p class="tl">链接预测：给定「巴黎」和「首都_of」关系</p>
+            <p class="tl">模型预测最可能的宾语——「法国」得分最高</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout-accent animate-in">
+        <div class="callout-icon">🧮</div>
+        <div class="callout-content">
+          <strong class="callout-title">KGE 的工程价值</strong>
+          <p>KGE 不只是学术玩具。它可以用于：补全图谱中缺失的关系（链接预测）、发现潜在的实体相似性（实体对齐）、以及为 GraphRAG 提供语义相似度计算能力。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3.6 数据流动画 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">完整流水线数据流动画</h2>
+      <p>追踪一条数据从原始文本到图谱节点的完整旅程：</p>
+
+      <div class="flow-animation animate-in" id="flow-pipeline">
+        <!-- 步骤数据（隐藏） -->
+        <div style="display:none">
+          <span class="flow-step-data" data-actor="raw"  data-label="① 原始文本输入：一篇新闻报道「苹果公司 CEO 蒂姆·库克宣布与三星合作开发新芯片」"></span>
+          <span class="flow-step-data" data-actor="ner"  data-label="② NER 抽取：识别出实体「苹果公司（ORG）」「蒂姆·库克（PER）」「三星（ORG）」「新芯片（PRODUCT）」"></span>
+          <span class="flow-step-data" data-actor="fusion" data-label="③ 知识融合：消歧「苹果公司」= Apple Inc.，「三星」= Samsung Electronics，合并重复实体"></span>
+          <span class="flow-step-data" data-actor="store" data-label="④ 图谱存储：写入 Neo4j：(蒂姆·库克)-[:CEO_OF]->(苹果公司)-[:PARTNERS_WITH]->(三星)"></span>
+          <span class="flow-step-data" data-actor="query" data-label="⑤ 查询推理：MATCH (p:Person)-[:CEO_OF]->(c:Company)-[:PARTNERS_WITH]->(s) RETURN p,c,s"></span>
+        </div>
+        <div class="flow-actors">
+          <div class="flow-actor" data-id="raw">
+            <div class="flow-actor-icon" style="background: var(--color-actor-1)">📄</div>
+            <span>原始文本</span>
+          </div>
+          <div class="flow-actor" data-id="ner">
+            <div class="flow-actor-icon" style="background: var(--color-actor-2)">🔍</div>
+            <span>NER 抽取</span>
+          </div>
+          <div class="flow-actor" data-id="fusion">
+            <div class="flow-actor-icon" style="background: var(--color-actor-3)">🔗</div>
+            <span>知识融合</span>
+          </div>
+          <div class="flow-actor" data-id="store">
+            <div class="flow-actor-icon" style="background: var(--color-actor-4)">🗄️</div>
+            <span>图谱存储</span>
+          </div>
+          <div class="flow-actor" data-id="query">
+            <div class="flow-actor-icon" style="background: var(--color-actor-5)">💡</div>
+            <span>查询推理</span>
+          </div>
+        </div>
+        <div class="flow-step-label">点击「下一步」开始追踪数据流</div>
+        <div class="flow-controls">
+          <button class="btn btn-primary" onclick="fpNext('pipeline')">下一步</button>
+          <button class="btn btn-secondary" onclick="fpReset('pipeline')">重置</button>
+          <span class="flow-progress">0 / 5 步</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiz 3 -->
+    <section class="screen animate-in" id="quiz-3">
+      <h2 class="screen-heading">🧠 模块三 · 理解检验</h2>
+      <div class="quiz-container">
+        <div class="scenario-block">
+          <div class="scenario-context">
+            <span class="scenario-label">场景</span>
+            <p>你在构建一个新闻知识图谱，从每天数千篇新闻文章中自动抽取人物、组织、事件之间的关系。你发现同一个人物「张伟」在不同文章中出现了 47 次，但其中有些是不同的人（这是中国最常见的名字之一）。</p>
+          </div>
+          <div class="quiz-question-block" data-correct="opt-b"
+               data-explain-correct="正确！这是典型的「同名异实」问题，属于知识融合中的实体消歧（Entity Disambiguation）环节。需要结合上下文特征（职位、所在机构、相关事件）来区分不同的张伟。"
+               data-explain-wrong="不对。直接删除会丢失数据；Schema 无法解决运行时的消歧问题；OWL 推理适合逻辑推断，不适合基于上下文的消歧。正确答案是知识融合中的实体消歧。">
+            <h3 class="quiz-question">Q1. 这个问题属于知识图谱构建的哪个环节，应该用什么方法解决？</h3>
+            <div class="quiz-options">
+              <button class="quiz-option" data-value="opt-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>数据清洗环节，直接删除重复的「张伟」节点</span></button>
+              <button class="quiz-option" data-value="opt-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>知识融合环节，用实体消歧（结合上下文、职位、所在机构等特征区分不同的张伟）</span></button>
+              <button class="quiz-option" data-value="opt-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>本体设计环节，在 Schema 中禁止同名实体</span></button>
+              <button class="quiz-option" data-value="opt-d" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>知识推理环节，用 OWL 规则推断哪些张伟是同一个人</span></button>
+            </div>
+            <div class="quiz-feedback" id="q3-1-fb"></div>
+          </div>
+        </div>
+
+        <div class="quiz-question-block" data-correct="opt-c"
+             data-explain-correct="完全正确！TransE 的公式 h + r ≈ t 意味着：给定头实体向量和关系向量，可以预测尾实体向量，然后找最近邻。这就是链接预测——给定「巴黎 + 首都_of」，预测「法国」。"
+             data-explain-wrong="TransE 是一个预测模型，不只是查询已有数据。它的核心能力是链接预测：给定 h 和 r，预测最可能的 t。这正是补全图谱缺失关系的关键能力。">
+          <h3 class="quiz-question">Q2. TransE 模型的核心公式是 h + r ≈ t。给定「巴黎 + 首都_of」，模型能做什么？</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="opt-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>只能查询已存储的三元组，无法预测新关系</span></button>
+            <button class="quiz-option" data-value="opt-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>可以生成新的文本描述，但不能预测实体关系</span></button>
+            <button class="quiz-option" data-value="opt-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>预测宾语最可能是「法国」（链接预测）</span></button>
+            <button class="quiz-option" data-value="opt-d" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>可以自动爬取互联网补充缺失数据</span></button>
+          </div>
+          <div class="quiz-feedback" id="q3-2-fb"></div>
+        </div>
+
+        <div class="quiz-actions">
+          <button class="btn btn-primary" onclick="checkQuiz('quiz-3')">提交答案</button>
+          <button class="btn btn-secondary" onclick="resetQuiz('quiz-3')">重新作答</button>
+        </div>
+        <div class="quiz-overall-feedback" id="quiz-3-overall" style="margin-top: var(--space-4); font-size: var(--text-sm);"></div>
+      </div>
+    </section>
+
+  </div>
+</section>
+<!-- ===== MODULE 4 ===== -->
+<section class="module" id="module-4" style="background: var(--color-bg)">
+  <div class="module-content">
+    <header class="module-header animate-in">
+      <span class="module-number">04</span>
+      <h1 class="module-title">前沿扩展：GraphRAG</h1>
+      <p class="module-subtitle">当知识图谱遇上大语言模型——多跳推理、可解释性、减少幻觉的下一代问答系统。</p>
+    </header>
+
+    <!-- 4.1 RAG 回顾 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">先回顾：什么是 RAG？</h2>
+      <p><span class="term" data-definition="RAG（检索增强生成，Retrieval-Augmented Generation）：一种让大语言模型（LLM）在生成回答前，先从外部知识库检索相关信息，再将检索结果作为上下文注入提示词的技术。解决了 LLM 知识截止日期和幻觉问题。">RAG</span> 解决了 <span class="term" data-definition="LLM（大语言模型，Large Language Model）：如 GPT-4、Claude、Llama 等，通过在海量文本上预训练获得广泛知识，但知识有截止日期，且可能产生「幻觉」（编造不存在的事实）。">LLM</span> 的两大痛点：知识截止日期和幻觉。它的工作方式就像开卷考试——先查资料，再作答：</p>
+
+      <div class="flow-steps animate-in">
+        <div class="flow-step">
+          <div class="flow-step-num">1</div>
+          <p>用户提问</p>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="flow-step-num">2</div>
+          <p>向量检索相关文档片段</p>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="flow-step-num">3</div>
+          <p>将文档注入提示词</p>
+        </div>
+        <div class="flow-arrow">→</div>
+        <div class="flow-step">
+          <div class="flow-step-num">4</div>
+          <p>LLM 基于上下文生成回答</p>
+        </div>
+      </div>
+
+      <div class="callout callout-warning animate-in">
+        <div class="callout-icon">⚠️</div>
+        <div class="callout-content">
+          <strong class="callout-title">传统向量 RAG 的局限</strong>
+          <p>向量检索擅长找「语义相似」的文档，但对于需要多步推理的问题（如「找出所有与诺贝尔奖得主合作过、且研究方向与量子计算相关的中国科学家」），它会失败——因为这需要在图上进行多跳遍历，而不是简单的相似度匹配。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4.2 GraphRAG 定义与对比 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">GraphRAG：用图谱作为检索骨架</h2>
+      <p><span class="term" data-definition="GraphRAG：将知识图谱作为检索层的 RAG 变体。不再用向量相似度检索文档片段，而是将用户查询转化为图遍历操作，检索相关子图，再将结构化的图上下文注入 LLM。">GraphRAG</span> 的核心创新：把「检索」从向量空间搬到图空间。</p>
+
+      <div class="diff-visual animate-in">
+        <div class="diff-card">
+          <div class="diff-card-title" style="color: var(--color-actor-3)">传统向量 RAG</div>
+          <div class="diff-item"><span>📄</span><span>检索单元：文档片段（chunk）</span></div>
+          <div class="diff-item"><span>🔢</span><span>检索方式：向量余弦相似度</span></div>
+          <div class="diff-item"><span>🔗</span><span>关系感知：无（片段之间孤立）</span></div>
+          <div class="diff-item"><span>🧩</span><span>多跳推理：困难</span></div>
+          <div class="diff-item"><span>🔍</span><span>可解释性：低（黑盒相似度）</span></div>
+          <div class="diff-item"><span>🌀</span><span>幻觉风险：较高</span></div>
+        </div>
+        <div class="diff-card">
+          <div class="diff-card-title" style="color: var(--color-accent)">GraphRAG</div>
+          <div class="diff-item"><span>🕸️</span><span>检索单元：子图（实体 + 关系路径）</span></div>
+          <div class="diff-item"><span>🗺️</span><span>检索方式：图遍历 + 路径匹配</span></div>
+          <div class="diff-item"><span>🔗</span><span>关系感知：强（显式关系路径）</span></div>
+          <div class="diff-item"><span>🧩</span><span>多跳推理：原生支持</span></div>
+          <div class="diff-item"><span>🔍</span><span>可解释性：高（路径可追溯）</span></div>
+          <div class="diff-item"><span>✅</span><span>幻觉风险：显著降低</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4.3 GraphRAG 完整流水线 Chat -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">GraphRAG 完整流水线</h2>
+      <p>让我们用一个真实问题追踪 GraphRAG 的完整工作流程：「哪些科学家既获得了诺贝尔奖，又与图灵奖得主有合作关系？」</p>
+
+      <div class="chat-window animate-in" id="chat-graphrag">
+        <div class="chat-header">🤖 GraphRAG 问答流程模拟</div>
+        <div class="chat-messages" id="chat-graphrag-msgs">
+          <div class="chat-message" data-sender="user" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-4)">用</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-4)">用户</span>
+              <p>哪些科学家既获得了诺贝尔奖，又与图灵奖得主有合作关系？</p>
+            </div>
+          </div>
+          <div class="chat-message" data-sender="parser" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-1)">解</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-1)">查询解析器</span>
+              <p>我将这个问题转化为图查询：MATCH (s:Scientist)-[:WON]->(n:NobelPrize), (s)-[:COLLABORATED_WITH]->(t:Scientist)-[:WON]->(a:TuringAward) RETURN s.name</p>
+            </div>
+          </div>
+          <div class="chat-message" data-sender="graph" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-2)">图</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-2)">知识图谱</span>
+              <p>图遍历完成！找到 3 条匹配路径：① 辛顿→诺贝尔物理学奖，辛顿↔本吉奥→图灵奖；② 卡普尔→诺贝尔化学奖，卡普尔↔勒坤→图灵奖；③ ...</p>
+            </div>
+          </div>
+          <div class="chat-message" data-sender="context" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-3)">构</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-3)">上下文构建器</span>
+              <p>我将子图结构化为 LLM 可理解的上下文：「Geoffrey Hinton 于2024年获诺贝尔物理学奖，曾与图灵奖得主 Yoshua Bengio 共同发表深度学习论文...」</p>
+            </div>
+          </div>
+          <div class="chat-message" data-sender="llm" style="display:none">
+            <div class="chat-avatar" style="background: var(--color-actor-5)">AI</div>
+            <div class="chat-bubble">
+              <span class="chat-sender" style="color: var(--color-actor-5)">LLM 生成器</span>
+              <p>基于图谱检索到的结构化事实，我可以给出有据可查的回答：「根据知识图谱，满足条件的科学家包括 Geoffrey Hinton（2024年诺贝尔物理学奖，与图灵奖得主 Bengio 合作）...」</p>
+            </div>
+          </div>
+        </div>
+        <div class="chat-typing" id="chat-graphrag-typing" style="display:none">
+          <div class="chat-avatar" id="chat-graphrag-typing-avatar" style="background: var(--color-actor-1)">?</div>
+          <div class="chat-typing-dots">
+            <span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span>
+          </div>
+        </div>
+        <div class="chat-controls">
+          <button class="btn btn-primary" onclick="chatNext('graphrag')">下一步</button>
+          <button class="btn btn-secondary" onclick="chatAll('graphrag')">全部播放</button>
+          <button class="btn btn-secondary" onclick="chatReset('graphrag')">重播</button>
+          <span class="chat-progress" id="chat-graphrag-progress">0 / 5 步骤</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4.4 GraphRAG 流水线卡片 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">GraphRAG 四步流水线</h2>
+      <div class="graphrag-pipeline animate-in">
+        <div class="graphrag-step">
+          <div class="graphrag-step-icon">📚</div>
+          <div class="graphrag-step-title">① 构建图谱</div>
+          <div class="graphrag-step-desc">从文档语料中抽取实体和关系，构建或接入已有知识图谱</div>
+        </div>
+        <div class="graphrag-step">
+          <div class="graphrag-step-icon">🔄</div>
+          <div class="graphrag-step-title">② 查询转化</div>
+          <div class="graphrag-step-desc">将用户自然语言查询转化为图遍历操作（Cypher/SPARQL）</div>
+        </div>
+        <div class="graphrag-step">
+          <div class="graphrag-step-icon">🕸️</div>
+          <div class="graphrag-step-title">③ 子图检索</div>
+          <div class="graphrag-step-desc">在图谱中执行多跳遍历，检索相关实体、关系和路径</div>
+        </div>
+        <div class="graphrag-step">
+          <div class="graphrag-step-icon">✨</div>
+          <div class="graphrag-step-title">④ 增强生成</div>
+          <div class="graphrag-step-desc">将结构化子图上下文注入 LLM，生成有据可查的回答</div>
+        </div>
+      </div>
+
+      <div class="callout callout-accent animate-in">
+        <div class="callout-icon">🎯</div>
+        <div class="callout-content">
+          <strong class="callout-title">GraphRAG 的三大核心优势</strong>
+          <p>多跳推理（沿关系路径跨越多个节点）、可解释性（每个回答都有图路径作为证据链）、减少幻觉（LLM 基于结构化事实生成，而非凭空想象）。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4.5 实战代码：Neo4j + OpenAI -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">实战：Neo4j + OpenAI 构建 GraphRAG Pipeline</h2>
+      <p>以下是一个完整的 GraphRAG 问答 Pipeline，使用 <span class="term" data-definition="LangChain：一个用于构建 LLM 应用的 Python 框架，提供了连接 LLM、向量数据库、图数据库等各种组件的标准接口。">LangChain</span> 连接 Neo4j 和 OpenAI：</p>
+
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">PYTHON · LangChain + Neo4j GraphRAG</span>
+          <pre><code><span class="code-keyword">from</span> langchain_community.graphs <span class="code-keyword">import</span> Neo4jGraph
+<span class="code-keyword">from</span> langchain.chains <span class="code-keyword">import</span> GraphCypherQAChain
+<span class="code-keyword">from</span> langchain_openai <span class="code-keyword">import</span> ChatOpenAI
+
+<span class="code-comment"># 1. 连接 Neo4j 知识图谱</span>
+graph = <span class="code-function">Neo4jGraph</span>(
+    url=<span class="code-string">"bolt://localhost:7687"</span>,
+    username=<span class="code-string">"neo4j"</span>,
+    password=<span class="code-string">"password"</span>
+)
+
+<span class="code-comment"># 2. 初始化 LLM</span>
+llm = <span class="code-function">ChatOpenAI</span>(
+    model=<span class="code-string">"gpt-4o"</span>,
+    temperature=<span class="code-number">0</span>
+)
+
+<span class="code-comment"># 3. 构建 GraphRAG Chain</span>
+chain = GraphCypherQAChain.<span class="code-function">from_llm</span>(
+    llm=llm,
+    graph=graph,
+    verbose=<span class="code-keyword">True</span>
+)
+
+<span class="code-comment"># 4. 自然语言问答</span>
+result = chain.<span class="code-function">invoke</span>(
+    <span class="code-string">"Who are the scientists that won Nobel Prize and collaborated with Turing Award winners?"</span>
+)
+<span class="code-function">print</span>(result[<span class="code-string">"result"</span>])</code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">逐行解读</span>
+          <div class="translation-lines">
+            <p class="tl">导入 Neo4j 图数据库连接器</p>
+            <p class="tl">导入 GraphCypherQAChain——自动将自然语言转为 Cypher 查询的核心组件</p>
+            <p class="tl">导入 OpenAI 的 GPT-4o 模型</p>
+            <p class="tl">连接本地 Neo4j 数据库（生产环境替换为实际地址）</p>
+            <p class="tl">初始化 LLM，temperature=0 确保回答稳定可重复</p>
+            <p class="tl">构建 GraphRAG Chain：LLM 负责将问题转为 Cypher，执行查询，再生成回答</p>
+            <p class="tl">verbose=True 会打印中间生成的 Cypher 查询，方便调试</p>
+            <p class="tl">用自然语言提问，Chain 自动完成「问题→Cypher→图查询→回答」全流程</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4.6 Microsoft GraphRAG -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">主流工具与框架</h2>
+      <div class="icon-rows stagger-children">
+        <div class="icon-row animate-in">
+          <div class="icon-circle" style="background: var(--color-actor-1)">🏢</div>
+          <div>
+            <strong>Microsoft GraphRAG</strong>
+            <p>微软开源的 GraphRAG 框架，自动从文档语料构建层次化知识图谱（社区摘要），支持全局查询和局部查询两种模式。特别适合大规模文档语料的问答场景。</p>
+          </div>
+        </div>
+        <div class="icon-row animate-in">
+          <div class="icon-circle" style="background: var(--color-actor-2)">🦙</div>
+          <div>
+            <strong>LlamaIndex Knowledge Graph</strong>
+            <p>LlamaIndex 内置的知识图谱索引，支持自动从文本抽取三元组并存入图数据库，提供 KnowledgeGraphQueryEngine 进行图增强问答。</p>
+          </div>
+        </div>
+        <div class="icon-row animate-in">
+          <div class="icon-circle" style="background: var(--color-actor-3)">🔗</div>
+          <div>
+            <strong>LangChain + Neo4j</strong>
+            <p>LangChain 提供 Neo4jGraph、GraphCypherQAChain 等组件，可以快速将 Neo4j 知识图谱接入 LLM 问答流程。是目前工程落地最成熟的方案。</p>
+          </div>
+        </div>
+        <div class="icon-row animate-in">
+          <div class="icon-circle" style="background: var(--color-actor-4)">🌐</div>
+          <div>
+            <strong>NebulaGraph + LLM</strong>
+            <p>国产开源图数据库 NebulaGraph 提供了与 LlamaIndex 和 LangChain 的集成方案，支持超大规模图谱（数十亿节点）的 GraphRAG 应用。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4.7 Microsoft GraphRAG 代码 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">Microsoft GraphRAG 快速上手</h2>
+      <p>Microsoft GraphRAG 的核心创新是「社区摘要」——它不只是存储三元组，还会自动识别图谱中的社区结构，为每个社区生成摘要，支持全局性问题的回答：</p>
+
+      <div class="translation-block animate-in">
+        <div class="translation-code">
+          <span class="translation-label">BASH · Microsoft GraphRAG</span>
+          <pre><code><span class="code-comment"># 安装</span>
+pip install graphrag
+
+<span class="code-comment"># 初始化项目</span>
+python -m graphrag.index --init \
+  --root ./my-project
+
+<span class="code-comment"># 将文档放入 input/ 目录后，构建图谱</span>
+python -m graphrag.index \
+  --root ./my-project
+
+<span class="code-comment"># 全局查询（适合宏观问题）</span>
+python -m graphrag.query \
+  --root ./my-project \
+  --method global \
+  --query <span class="code-string">"What are the main themes?"</span>
+
+<span class="code-comment"># 局部查询（适合具体实体问题）</span>
+python -m graphrag.query \
+  --root ./my-project \
+  --method local \
+  --query <span class="code-string">"Who is the key person?"</span></code></pre>
+        </div>
+        <div class="translation-english">
+          <span class="translation-label">逐行解读</span>
+          <div class="translation-lines">
+            <p class="tl">安装 Microsoft GraphRAG 包</p>
+            <p class="tl">初始化项目目录，生成配置文件（需要填入 OpenAI API Key）</p>
+            <p class="tl">将你的文档（.txt/.pdf 等）放入 input/ 目录</p>
+            <p class="tl">构建图谱：自动抽取实体关系、识别社区、生成摘要（耗时较长）</p>
+            <p class="tl">全局查询：适合「这批文档的主要主题是什么」这类宏观问题</p>
+            <p class="tl">局部查询：适合「某个具体实体的相关信息」这类精确问题</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout-info animate-in">
+        <div class="callout-icon">🔬</div>
+        <div class="callout-content">
+          <strong class="callout-title">全局查询 vs 局部查询</strong>
+          <p>Microsoft GraphRAG 的独特之处在于支持两种查询模式：全局查询利用社区摘要回答宏观问题（如「这批文档的整体主题」），局部查询利用实体邻域回答具体问题（如「某人的相关信息」）。传统 RAG 只能做局部查询。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Quiz 4 -->
+    <section class="screen animate-in" id="quiz-4">
+      <h2 class="screen-heading">🧠 模块四 · 理解检验</h2>
+      <div class="quiz-container">
+        <div class="scenario-block">
+          <div class="scenario-context">
+            <span class="scenario-label">场景</span>
+            <p>你在为一家律师事务所构建智能问答系统。用户会问类似「找出所有涉及 A 公司、且与 B 案件有关联、同时在 2020 年后发生的合同纠纷案例」这样的复杂问题。</p>
+          </div>
+          <div class="quiz-question-block" data-correct="opt-b"
+               data-explain-correct="正确！这个问题需要多跳推理（涉及 A 公司 + 关联 B 案件 + 时间过滤），传统向量 RAG 无法高效处理这种多条件图遍历。GraphRAG 将问题转化为图查询，可以精确检索满足所有条件的子图。"
+               data-explain-wrong="传统向量 RAG 擅长语义相似度匹配，但对于需要同时满足多个关系条件的复杂查询，它会返回语义相似但不满足所有条件的结果。GraphRAG 的图遍历才能精确处理这类多跳查询。">
+            <h3 class="quiz-question">Q1. 为什么这个场景更适合 GraphRAG 而不是传统向量 RAG？</h3>
+            <div class="quiz-options">
+              <button class="quiz-option" data-value="opt-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>因为 GraphRAG 的存储成本更低</span></button>
+              <button class="quiz-option" data-value="opt-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>因为这个问题需要多跳推理（同时满足多个关系条件），图遍历比向量相似度更精确</span></button>
+              <button class="quiz-option" data-value="opt-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>因为 GraphRAG 的响应速度更快</span></button>
+              <button class="quiz-option" data-value="opt-d" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>因为向量 RAG 不支持中文</span></button>
+            </div>
+            <div class="quiz-feedback" id="q4-1-fb"></div>
+          </div>
+        </div>
+
+        <div class="quiz-question-block" data-correct="opt-c"
+             data-explain-correct="完全正确！GraphRAG 的可解释性来自于图路径——每个回答都可以追溯到具体的「实体A → 关系 → 实体B」路径，这就是证据链。用户可以验证 LLM 的回答是否真的基于图谱中的事实。"
+             data-explain-wrong="GraphRAG 的可解释性不是来自模型权重（那是黑盒），也不是来自文档原文（那是向量 RAG 的方式）。它的可解释性来自于图遍历路径——每个回答都有明确的「实体→关系→实体」证据链。">
+          <h3 class="quiz-question">Q2. GraphRAG 相比传统向量 RAG 可解释性更高，这种可解释性具体体现在哪里？</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="opt-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>LLM 的模型权重是透明的，可以查看每个参数</span></button>
+            <button class="quiz-option" data-value="opt-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>可以看到检索到的原始文档片段</span></button>
+            <button class="quiz-option" data-value="opt-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>每个回答都有图遍历路径作为证据链（实体→关系→实体），可以追溯和验证</span></button>
+            <button class="quiz-option" data-value="opt-d" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>GraphRAG 会自动标注回答的置信度分数</span></button>
+          </div>
+          <div class="quiz-feedback" id="q4-2-fb"></div>
+        </div>
+
+        <div class="quiz-question-block" data-correct="opt-a"
+             data-explain-correct="正确！Microsoft GraphRAG 的全局查询模式利用「社区摘要」——它预先识别图谱中的社区结构并生成摘要，使得 LLM 可以回答「这批文档的整体主题是什么」这类需要全局视野的宏观问题。传统 RAG 只能做局部检索。"
+             data-explain-wrong="Microsoft GraphRAG 的独特创新是「社区摘要 + 全局查询」。全局查询不是简单地检索所有文档，而是利用预先生成的社区摘要，让 LLM 能够回答需要全局视野的宏观问题。">
+          <h3 class="quiz-question">Q3. Microsoft GraphRAG 相比普通 GraphRAG 最独特的创新是什么？</h3>
+          <div class="quiz-options">
+            <button class="quiz-option" data-value="opt-a" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>社区摘要 + 全局查询模式，支持回答需要全局视野的宏观问题</span></button>
+            <button class="quiz-option" data-value="opt-b" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>使用了更大的 LLM 模型，回答质量更高</span></button>
+            <button class="quiz-option" data-value="opt-c" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>支持实时更新知识图谱，无需重新构建</span></button>
+            <button class="quiz-option" data-value="opt-d" onclick="selectOption(this)"><div class="quiz-option-radio"></div><span>完全不需要知识图谱，直接用向量检索</span></button>
+          </div>
+          <div class="quiz-feedback" id="q4-3-fb"></div>
+        </div>
+
+        <div class="quiz-actions">
+          <button class="btn btn-primary" onclick="checkQuiz('quiz-4')">提交答案</button>
+          <button class="btn btn-secondary" onclick="resetQuiz('quiz-4')">重新作答</button>
+        </div>
+        <div class="quiz-overall-feedback" id="quiz-4-overall" style="margin-top: var(--space-4); font-size: var(--text-sm);"></div>
+      </div>
+    </section>
+
+    <!-- 结语 -->
+    <section class="screen animate-in">
+      <h2 class="screen-heading">🎓 课程总结</h2>
+      <div class="step-cards animate-in">
+        <div class="step-card">
+          <div class="step-num" style="background: var(--color-actor-1)">01</div>
+          <div class="step-body">
+            <strong>知识图谱基础</strong>
+            <p>三元组是最小单位，实体+关系+属性构成图谱，Schema 定义蓝图。知识图谱让关系成为一等公民。</p>
+          </div>
+        </div>
+        <div class="step-card">
+          <div class="step-num" style="background: var(--color-actor-2)">02</div>
+          <div class="step-body">
+            <strong>数据模型选型</strong>
+            <p>RDF 适合跨机构互联和语义 Web，属性图（Neo4j）适合企业应用。OWL 提供推理能力，SPARQL/Cypher 提供查询能力。</p>
+          </div>
+        </div>
+        <div class="step-card">
+          <div class="step-num" style="background: var(--color-actor-3)">03</div>
+          <div class="step-body">
+            <strong>构建全流程</strong>
+            <p>8 步流水线：本体设计→数据采集→清洗→NER/RE 抽取→知识融合→存储→推理→维护。每步都有成熟工具支撑。</p>
+          </div>
+        </div>
+        <div class="step-card">
+          <div class="step-num" style="background: var(--color-actor-4)">04</div>
+          <div class="step-body">
+            <strong>GraphRAG 前沿</strong>
+            <p>知识图谱 + LLM 的最佳结合点。多跳推理、可解释性、减少幻觉——GraphRAG 是下一代企业智能问答的核心架构。</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="callout callout-success animate-in">
+        <div class="callout-icon">🚀</div>
+        <div class="callout-content">
+          <strong class="callout-title">下一步学习路径</strong>
+          <p>推荐实践路径：① 用 Neo4j Sandbox 免费体验图数据库；② 在 Wikidata 上练习 SPARQL 查询；③ 用 LangChain + Neo4j 构建一个小型 GraphRAG 问答系统；④ 阅读 Microsoft GraphRAG 论文（arxiv: 2404.16130）。</p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</section>
+
+<script>
+(function() {
+
+  /* ============================================================
+     1. SCROLL & PROGRESS BAR
+  ============================================================ */
+  window.scrollToSection = function(id) {
+    var el = document.getElementById(id);
+    if (el) el.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  var bar = document.getElementById('progress-bar');
+  window.addEventListener('scroll', function() {
+    requestAnimationFrame(function() {
+      var h = document.documentElement.scrollHeight - window.innerHeight;
+      bar.style.width = (h > 0 ? (window.scrollY / h * 100) : 0) + '%';
+    });
+  }, { passive: true });
+
+  /* ============================================================
+     2. ANIMATE-IN OBSERVER
+  ============================================================ */
+  var observer = new IntersectionObserver(function(entries) {
+    entries.forEach(function(e) {
+      if (e.isIntersecting) {
+        e.target.classList.add('visible');
+        observer.unobserve(e.target);
+      }
+    });
+  }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+
+  document.querySelectorAll('.animate-in').forEach(function(el) {
+    observer.observe(el);
+  });
+
+  /* ============================================================
+     3. STAGGER CHILDREN
+  ============================================================ */
+  document.querySelectorAll('.stagger-children').forEach(function(p) {
+    Array.from(p.children).forEach(function(c, i) {
+      c.style.setProperty('--stagger-index', i);
+    });
+  });
+
+  /* ============================================================
+     4. NAV DOT ACTIVE STATE
+  ============================================================ */
+  var sections = ['hero', 'module-1', 'module-2', 'module-3', 'module-4'];
+  var navDots = document.querySelectorAll('.nav-dot');
+
+  function updateNavDots() {
+    var scrollY = window.scrollY + window.innerHeight * 0.4;
+    var active = 'hero';
+    sections.forEach(function(id) {
+      var el = document.getElementById(id);
+      if (el && el.offsetTop <= scrollY) active = id;
+    });
+    navDots.forEach(function(dot) {
+      var target = dot.getAttribute('data-target');
+      dot.classList.toggle('active', target === active);
+      if (target !== active && sections.indexOf(target) < sections.indexOf(active)) {
+        dot.classList.add('visited');
+      }
+    });
+  }
+
+  window.addEventListener('scroll', updateNavDots, { passive: true });
+  updateNavDots();
+
+  /* ============================================================
+     5. TERM TOOLTIPS
+  ============================================================ */
+  var tooltip = document.createElement('div');
+  tooltip.className = 'term-tooltip';
+  document.body.appendChild(tooltip);
+
+  var activeTermEl = null;
+
+  function showTooltip(termEl) {
+    var def = termEl.getAttribute('data-definition');
+    if (!def) return;
+    tooltip.textContent = def;
+    tooltip.classList.remove('flip');
+    tooltip.classList.add('visible');
+    termEl.classList.add('active');
+    activeTermEl = termEl;
+    positionTooltip(termEl);
+  }
+
+  function hideTooltip() {
+    tooltip.classList.remove('visible');
+    if (activeTermEl) { activeTermEl.classList.remove('active'); activeTermEl = null; }
+  }
+
+  function positionTooltip(termEl) {
+    var rect = termEl.getBoundingClientRect();
+    var tw = tooltip.offsetWidth;
+    var th = tooltip.offsetHeight;
+    var left = rect.left + rect.width / 2 - tw / 2;
+    var top = rect.top - th - 10;
+
+    // clamp horizontal
+    left = Math.max(8, Math.min(left, window.innerWidth - tw - 8));
+
+    // flip if above viewport
+    if (top < 8) {
+      top = rect.bottom + 10;
+      tooltip.classList.add('flip');
+    }
+
+    tooltip.style.left = left + 'px';
+    tooltip.style.top  = top  + 'px';
+  }
+
+  document.querySelectorAll('.term').forEach(function(el) {
+    el.addEventListener('mouseenter', function() { showTooltip(el); });
+    el.addEventListener('mouseleave', hideTooltip);
+    el.addEventListener('focus',      function() { showTooltip(el); });
+    el.addEventListener('blur',       hideTooltip);
+    el.setAttribute('tabindex', '0');
+    el.setAttribute('role', 'button');
+  });
+
+  document.addEventListener('scroll', function() {
+    if (activeTermEl) positionTooltip(activeTermEl);
+  }, { passive: true });
+
+  /* ============================================================
+     6. QUIZ LOGIC
+  ============================================================ */
+
+  // Select an option within its question block
+  window.selectOption = function(btn) {
+    var block = btn.closest('.quiz-question-block');
+    if (!block) return;
+    // If already submitted (has correct/incorrect class), ignore
+    if (block.querySelector('.quiz-option.correct') || block.querySelector('.quiz-option.incorrect')) return;
+    block.querySelectorAll('.quiz-option').forEach(function(b) { b.classList.remove('selected'); });
+    btn.classList.add('selected');
+  };
+
+  // Check all questions in a quiz section
+  window.checkQuiz = function(quizId) {
+    var section = document.getElementById(quizId);
+    if (!section) return;
+    var blocks = section.querySelectorAll('.quiz-question-block');
+    var total = blocks.length;
+    var correct = 0;
+
+    blocks.forEach(function(block, idx) {
+      var correctVal = block.getAttribute('data-correct');
+      var explainCorrect = block.getAttribute('data-explain-correct') || '正确！';
+      var explainWrong   = block.getAttribute('data-explain-wrong')   || '再想想看。';
+      var selected = block.querySelector('.quiz-option.selected');
+      var fbEl = block.querySelector('.quiz-feedback');
+
+      // Disable all options
+      block.querySelectorAll('.quiz-option').forEach(function(b) { b.disabled = true; });
+
+      if (!selected) {
+        if (fbEl) {
+          fbEl.textContent = '⚠️ 请先选择一个答案。';
+          fbEl.className = 'quiz-feedback show warning';
+        }
+        // Re-enable
+        block.querySelectorAll('.quiz-option').forEach(function(b) { b.disabled = false; });
+        return;
+      }
+
+      var isCorrect = selected.getAttribute('data-value') === correctVal;
+      if (isCorrect) {
+        correct++;
+        selected.classList.remove('selected');
+        selected.classList.add('correct');
+        if (fbEl) { fbEl.textContent = '✅ ' + explainCorrect; fbEl.className = 'quiz-feedback show success'; }
+      } else {
+        selected.classList.remove('selected');
+        selected.classList.add('incorrect');
+        // Highlight correct answer
+        var correctBtn = block.querySelector('[data-value="' + correctVal + '"]');
+        if (correctBtn) correctBtn.classList.add('correct');
+        if (fbEl) { fbEl.textContent = '❌ ' + explainWrong; fbEl.className = 'quiz-feedback show error'; }
+      }
+    });
+
+    // Overall feedback
+    var overallEl = document.getElementById(quizId + '-overall');
+    if (overallEl) {
+      var pct = Math.round(correct / total * 100);
+      if (pct === 100) {
+        overallEl.innerHTML = '<span style="color:var(--color-success);font-weight:600">🎉 全部答对！满分 ' + total + '/' + total + '，掌握得非常好！</span>';
+      } else if (pct >= 67) {
+        overallEl.innerHTML = '<span style="color:var(--color-accent);font-weight:600">👍 答对 ' + correct + '/' + total + '，理解不错，可以回顾一下错误的题目。</span>';
+      } else {
+        overallEl.innerHTML = '<span style="color:var(--color-error);font-weight:600">📖 答对 ' + correct + '/' + total + '，建议重新阅读本模块内容后再试。</span>';
+      }
+    }
+  };
+
+  // Reset a quiz section
+  window.resetQuiz = function(quizId) {
+    var section = document.getElementById(quizId);
+    if (!section) return;
+    section.querySelectorAll('.quiz-option').forEach(function(b) {
+      b.classList.remove('selected', 'correct', 'incorrect');
+      b.disabled = false;
+    });
+    section.querySelectorAll('.quiz-feedback').forEach(function(fb) {
+      fb.className = 'quiz-feedback';
+      fb.textContent = '';
+    });
+    var overallEl = document.getElementById(quizId + '-overall');
+    if (overallEl) overallEl.innerHTML = '';
+  };
+
+  /* ============================================================
+     7. CHAT ANIMATION
+  ============================================================ */
+  var chatStates = {};
+
+  function getChatState(chatId) {
+    if (!chatStates[chatId]) {
+      chatStates[chatId] = { index: 0, playing: false, timer: null };
+    }
+    return chatStates[chatId];
+  }
+
+  function getChatMessages(chatId) {
+    var container = document.getElementById('chat-' + chatId + '-msgs');
+    if (!container) return [];
+    return Array.from(container.querySelectorAll('.chat-message'));
+  }
+
+  function updateChatProgress(chatId) {
+    var state = getChatState(chatId);
+    var msgs = getChatMessages(chatId);
+    var el = document.getElementById('chat-' + chatId + '-progress');
+    if (el) el.textContent = state.index + ' / ' + msgs.length + ' 步骤';
+  }
+
+  function showTyping(chatId, msg) {
+    var typingEl = document.getElementById('chat-' + chatId + '-typing');
+    var avatarEl = document.getElementById('chat-' + chatId + '-typing-avatar');
+    if (!typingEl) return;
+    if (msg && avatarEl) {
+      var avatar = msg.querySelector('.chat-avatar');
+      if (avatar) {
+        avatarEl.textContent = avatar.textContent;
+        avatarEl.style.background = avatar.style.background;
+      }
+    }
+    typingEl.style.display = 'flex';
+    // scroll into view
+    var container = document.getElementById('chat-' + chatId + '-msgs');
+    if (container) container.scrollTop = container.scrollHeight;
+  }
+
+  function hideTyping(chatId) {
+    var typingEl = document.getElementById('chat-' + chatId + '-typing');
+    if (typingEl) typingEl.style.display = 'none';
+  }
+
+  function revealNextMessage(chatId, callback) {
+    var state = getChatState(chatId);
+    var msgs = getChatMessages(chatId);
+    if (state.index >= msgs.length) {
+      hideTyping(chatId);
+      state.playing = false;
+      if (callback) callback();
+      return;
+    }
+    var msg = msgs[state.index];
+    showTyping(chatId, msg);
+
+    state.timer = setTimeout(function() {
+      hideTyping(chatId);
+      msg.style.display = 'flex';
+      msg.style.animation = 'fadeSlideUp 0.4s var(--ease-out) both';
+      state.index++;
+      updateChatProgress(chatId);
+      var container = document.getElementById('chat-' + chatId + '-msgs');
+      if (container) container.scrollTop = container.scrollHeight;
+      if (callback) callback();
+    }, 900);
+  }
+
+  window.chatNext = function(chatId) {
+    var state = getChatState(chatId);
+    if (state.playing) return;
+    var msgs = getChatMessages(chatId);
+    if (state.index >= msgs.length) return;
+    state.playing = true;
+    revealNextMessage(chatId, function() { state.playing = false; });
+  };
+
+  window.chatAll = function(chatId) {
+    var state = getChatState(chatId);
+    if (state.playing) return;
+    state.playing = true;
+
+    function next() {
+      var msgs = getChatMessages(chatId);
+      if (state.index >= msgs.length) { state.playing = false; return; }
+      revealNextMessage(chatId, function() {
+        state.timer = setTimeout(next, 400);
+      });
+    }
+    next();
+  };
+
+  window.chatReset = function(chatId) {
+    var state = getChatState(chatId);
+    if (state.timer) clearTimeout(state.timer);
+    state.index = 0;
+    state.playing = false;
+    hideTyping(chatId);
+    getChatMessages(chatId).forEach(function(m) {
+      m.style.display = 'none';
+      m.style.animation = '';
+    });
+    updateChatProgress(chatId);
+  };
+
+  // Initialize all chats
+  ['fusion', 'graphrag'].forEach(function(id) {
+    updateChatProgress(id);
+  });
+
+  /* ============================================================
+     8. FLOW ANIMATION (fpNext / fpReset)
+  ============================================================ */
+  var flowStates = {};
+
+  function getFlowState(flowId) {
+    if (!flowStates[flowId]) {
+      flowStates[flowId] = { index: -1 };
+    }
+    return flowStates[flowId];
+  }
+
+  window.fpNext = function(flowId) {
+    var state = getFlowState(flowId);
+    var container = document.getElementById('flow-' + flowId);
+    if (!container) return;
+    var steps = container.querySelectorAll('.flow-step-data');
+    if (!steps.length) return;
+
+    state.index = Math.min(state.index + 1, steps.length - 1);
+    applyFlowStep(flowId, state.index);
+  };
+
+  window.fpReset = function(flowId) {
+    var state = getFlowState(flowId);
+    state.index = -1;
+    var container = document.getElementById('flow-' + flowId);
+    if (!container) return;
+    container.querySelectorAll('.flow-actor').forEach(function(a) { a.classList.remove('active'); });
+    var labelEl = container.querySelector('.flow-step-label');
+    if (labelEl) labelEl.textContent = '点击「下一步」开始演示';
+    var progressEl = container.querySelector('.flow-progress');
+    if (progressEl) {
+      var steps = container.querySelectorAll('.flow-step-data');
+      progressEl.textContent = '0 / ' + steps.length + ' 步';
+    }
+  };
+
+  function applyFlowStep(flowId, idx) {
+    var container = document.getElementById('flow-' + flowId);
+    if (!container) return;
+    var steps = container.querySelectorAll('.flow-step-data');
+    if (idx < 0 || idx >= steps.length) return;
+    var step = steps[idx];
+    var activeActor = step.getAttribute('data-actor');
+    var label = step.getAttribute('data-label') || '';
+
+    container.querySelectorAll('.flow-actor').forEach(function(a) {
+      a.classList.toggle('active', a.getAttribute('data-id') === activeActor);
+    });
+
+    var labelEl = container.querySelector('.flow-step-label');
+    if (labelEl) {
+      labelEl.style.opacity = '0';
+      setTimeout(function() {
+        labelEl.textContent = label;
+        labelEl.style.opacity = '1';
+        labelEl.style.transition = 'opacity 0.3s';
+      }, 150);
+    }
+
+    var progressEl = container.querySelector('.flow-progress');
+    if (progressEl) progressEl.textContent = (idx + 1) + ' / ' + steps.length + ' 步';
+  }
+
+  /* ============================================================
+     9. SMOOTH SCROLL POLYFILL FOR SAFARI
+  ============================================================ */
+  // Already handled by CSS scroll-behavior: smooth
+
+})();
+</script>
+</body>
+</html>
